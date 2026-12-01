@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { chromium } from 'playwright';
+
+const root = new URL('../docs/', import.meta.url);
+const manifest = JSON.parse(await readFile(new URL('content.json', root)));
+
+test('all 141 audio mappings match verified hashes and preserve review metadata', async () => {
+  const hashes = JSON.parse(await readFile(new URL('audio-hashes.json', root)));
+  assert.equal(manifest.entries.length, 141);
+  assert.equal(Object.keys(hashes).length, 141);
+  assert.equal(manifest.entries.filter(entry => entry.timing_review_flags.length).length, 20);
+  assert.equal(manifest.text_review.resolved_chunk_ids.length, 13);
+  for (const [i, entry] of manifest.entries.entries()) {
+    assert.equal(entry.order, i + 1);
+    assert.equal(entry.listening_review_status, 'not_human_reviewed');
+    assert.equal(entry.text_review_required, false);
+    assert.ok(!entry.text.includes('？'));
+    assert.equal(createHash('sha256').update(await readFile(new URL(entry.audio_file, root))).digest('hex'), hashes[entry.audio_file]);
+  }
+  const text = manifest.entries.map(entry => entry.text).join('\n');
+  for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
+});
+
+test('project-subpath browser: focus, resize, repeats, persistence and offline audio', { timeout: 180000 }, async () => {
+  const types = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
+    json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', m4a: 'audio/mp4' };
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url, 'http://localhost').pathname;
+    if (!path.startsWith('/lengyanjing-app/')) { res.writeHead(404).end(); return; }
+    const relative = path.slice('/lengyanjing-app/'.length) || 'index.html';
+    const file = new URL(relative, root);
+    if (!file.href.startsWith(root.href)) { res.writeHead(403).end(); return; }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': types[relative.split('.').at(-1)] || 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = `http://127.0.0.1:${server.address().port}/lengyanjing-app/`;
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(address);
+    await page.locator('.entry').last().waitFor();
+    assert.equal(await page.locator('.entry').count(), 141);
+    await page.getByLabel('选择第 3 段，左侧编号 3', { exact: true }).check();
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    await page.getByLabel('保存当前所选', { exact: true }).fill('测试温习');
+    await page.getByRole('button', { name: '保存', exact: true }).click();
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    await page.getByRole('button', { name: '播放所选', exact: true }).click();
+    await page.waitForFunction(() => !document.getElementById('audio').paused);
+    assert.equal(await page.locator('#focus-view').isVisible(), true);
+    assert.equal(await page.locator('.focus-entry').count(), 2);
+    assert.equal(await page.locator('.focus-entry.current').getAttribute('data-id'), '1');
+    await page.getByRole('button', { name: '放大经文字号' }).click();
+    assert.equal(await page.locator('#focus-font').textContent(), '30');
+    const firstAudio = await page.locator('audio').getAttribute('src');
+    await page.setViewportSize({ width: 844, height: 390 });
+    assert.equal(await page.locator('audio').getAttribute('src'), firstAudio);
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.equal(await page.locator('#focus-font').textContent(), '30');
+    const geometry = await page.evaluate(() => {
+      const focus = document.querySelector('#focus-scroll').getBoundingClientRect();
+      const player = document.querySelector('.player').getBoundingClientRect();
+      return { bottom: focus.bottom, top: player.top, height: focus.height, overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    assert.ok(geometry.height > 100, JSON.stringify(geometry));
+    assert.ok(geometry.bottom <= geometry.top + 1, JSON.stringify(geometry));
+    assert.equal(geometry.overflow, false);
+    await page.getByRole('button', { name: '返回选段', exact: true }).click();
+    assert.equal(await page.locator('#focus-view').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.getElementById('audio').paused), false);
+    await page.getByRole('button', { name: '暂停', exact: true }).click();
+    assert.equal(await page.evaluate(() => document.getElementById('audio').paused), true);
+    await page.getByRole('button', { name: '继续', exact: true }).click();
+    await page.getByRole('button', { name: '下一段', exact: true }).click();
+    await page.waitForFunction(() => document.getElementById('audio').src.endsWith('003.m4a'));
+    assert.equal(await page.locator('.entry.current').getAttribute('data-id'), '3');
+    await page.getByRole('button', { name: '停止', exact: true }).click();
+    await page.reload();
+    await page.locator('.entry').last().waitFor();
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.ok((await page.locator('#saved-sets').textContent()).includes('测试温习'));
+    await page.locator('#mode').selectOption('each');
+    await page.locator('#count').fill('2');
+    await page.locator('#count').press('Tab');
+    await page.locator('#gap').fill('0');
+    await page.locator('#gap').press('Tab');
+    await page.getByRole('button', { name: '播放所选', exact: true }).click();
+    await page.waitForFunction(() => !document.getElementById('audio').paused);
+    // Seeking to the real end exercises the browser's ended event and real queue integration.
+    await page.evaluate(() => { const audio = document.getElementById('audio'); audio.currentTime = audio.duration - 0.05; });
+    await page.waitForFunction(() => document.getElementById('play-status').textContent.includes('第 2 / 2 遍'));
+    await page.getByRole('button', { name: '停止', exact: true }).click();
+    await page.getByRole('button', { name: '返回选段', exact: true }).click();
+    for (const viewport of [{ width: 320, height: 568 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, JSON.stringify(viewport));
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    const longest = manifest.entries.reduce((a, b) => a.text.length > b.text.length ? a : b);
+    await page.locator(`#entry-${longest.order} .entry-play`).click();
+    await page.waitForFunction(() => !document.getElementById('audio').paused);
+    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: '放大经文字号' }).click();
+    await page.evaluate(() => { const audio = document.getElementById('audio'); audio.currentTime = audio.duration / 2; });
+    await page.waitForFunction(() => {
+      const paragraph = document.querySelector('.focus-entry.current');
+      const scroller = document.getElementById('focus-scroll');
+      const audio = document.getElementById('audio');
+      const target = paragraph.offsetTop + (paragraph.offsetHeight - scroller.clientHeight) * audio.currentTime / audio.duration;
+      return paragraph.offsetHeight > scroller.clientHeight && Math.abs(scroller.scrollTop - target) < 10;
+    });
+    await page.getByRole('button', { name: '停止', exact: true }).click();
+    await page.getByRole('button', { name: '返回选段', exact: true }).click();
+    await page.getByRole('button', { name: /离线与使用说明/ }).click();
+    await page.getByRole('button', { name: '下载 / 检查全部离线音频' }).waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: '下载 / 检查全部离线音频' }).click();
+    await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('141 / 141'), { timeout: 60000 });
+    await context.setOffline(true);
+    await page.reload();
+    await page.locator('.entry').last().waitFor();
+    const offline = await page.evaluate(async () => {
+      const response = await fetch('./audio/141.m4a', { headers: { Range: 'bytes=0-99' } });
+      return { status: response.status, size: (await response.arrayBuffer()).byteLength, range: response.headers.get('Content-Range') };
+    });
+    assert.equal(offline.status, 206);
+    assert.equal(offline.size, 100);
+    assert.match(offline.range, /^bytes 0-99\/\d+$/);
+    await page.getByRole('button', { name: '播放所选', exact: true }).click();
+    await page.waitForFunction(() => !document.getElementById('audio').paused && document.getElementById('audio').currentTime > 0);
+    await page.getByRole('button', { name: '停止', exact: true }).click();
+    assert.deepEqual(errors, []);
+    console.log('Verified 320/390 portrait, 844×390 landscape, 768/1440 layouts; focus + font + resize + repeats + saved sets + 141 offline clips + Range + offline playback; no browser errors.');
+  } finally {
+    await browser?.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

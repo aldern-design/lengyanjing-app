@@ -1,0 +1,87 @@
+const SHELL_CACHE = 'lengyan-shell-v1';
+const AUDIO_CACHE = 'lengyan-audio-v1';
+const ROOT = new URL('./', self.location.href);
+const SHELL = ['./', 'index.html', 'style.css', 'app.mjs', 'core.mjs', 'content.json',
+  'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
+const audioURLs = () => Array.from({ length: 141 }, (_, index) => new URL(`audio/${String(index + 1).padStart(3, '0')}.m4a`, ROOT).href);
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name => name.startsWith('lengyan-shell-') && name !== SHELL_CACHE).map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+async function rangedResponse(response, range) {
+  const bytes = await response.arrayBuffer();
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  const invalid = () => new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${bytes.byteLength}` } });
+  if (!match || (!match[1] && !match[2])) return invalid();
+  const start = match[1] ? Number(match[1]) : Math.max(0, bytes.byteLength - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), bytes.byteLength - 1) : bytes.byteLength - 1;
+  if (start > end || start >= bytes.byteLength) return invalid();
+  return new Response(bytes.slice(start, end + 1), { status: 206, headers: {
+    'Content-Type': response.headers.get('Content-Type') || 'audio/mp4',
+    'Content-Range': `bytes ${start}-${end}/${bytes.byteLength}`,
+    'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes',
+  } });
+}
+
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  event.respondWith((async () => {
+    const isAudio = url.pathname.startsWith(new URL('audio/', ROOT).pathname);
+    const cache = await caches.open(isAudio ? AUDIO_CACHE : SHELL_CACHE);
+    const cached = await cache.match(event.request.url);
+    if (cached) {
+      const range = event.request.headers.get('Range');
+      return isAudio && range ? rangedResponse(cached, range) : cached;
+    }
+    try { return await fetch(event.request); }
+    catch (error) {
+      if (event.request.mode === 'navigate') {
+        const fallback = await cache.match(new URL('index.html', ROOT).href);
+        if (fallback) return fallback;
+      }
+      return new Response('离线资料不可用，请联网后完成下载。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+  })());
+});
+
+let downloading = null;
+async function downloadAll(progress) {
+  const cache = await caches.open(AUDIO_CACHE);
+  let count = 0;
+  for (const url of audioURLs()) {
+    if (!await cache.match(url)) {
+      const response = await fetch(url);
+      if (!response.ok || response.status === 206) throw new Error(`音频下载失败：HTTP ${response.status}`);
+      await cache.put(url, response);
+    }
+    progress(++count);
+  }
+  return count;
+}
+self.addEventListener('message', event => {
+  const port = event.ports[0];
+  if (!port) return;
+  event.waitUntil((async () => {
+    try {
+      if (event.data.type === 'status') {
+        const cache = await caches.open(AUDIO_CACHE);
+        const found = await Promise.all(audioURLs().map(url => cache.match(url)));
+        port.postMessage({ type: 'done', count: found.filter(Boolean).length });
+      } else if (event.data.type === 'download') {
+        if (downloading) throw new Error('另一个页面正在下载，请稍后检查进度');
+        downloading = downloadAll(count => port.postMessage({ type: 'progress', count }));
+        try { port.postMessage({ type: 'done', count: await downloading }); }
+        finally { downloading = null; }
+      } else throw new Error('未知离线请求');
+    } catch (error) { port.postMessage({ type: 'error', message: error.message }); }
+  })());
+});
