@@ -25,6 +25,26 @@ test('all 141 audio mappings match verified hashes and preserve review metadata'
   for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
 });
 
+test('user boundary adjustments transfer requested durations without altering outer coverage', () => {
+  for (const [left, right, start, oldBoundary, boundary, end, shift] of [
+    [28, 29, 181.245, 185.795, 185.295, 190.515, -0.5],
+    [52, 53, 300.565, 304.07, 303.57, 307.745, -0.5],
+    [70, 71, 400.915, 406.12, 405.12, 409.575, -1],
+    [100, 101, 570.295, 575.555, 576.155, 581.235, 0.6],
+    [140, 141, 746.725, 751.58, 752.08, 756.947312, 0.5],
+  ]) {
+    const a = manifest.entries[left - 1], b = manifest.entries[right - 1];
+    assert.equal(a.source_start_seconds, start);
+    assert.equal(a.source_end_seconds, boundary);
+    assert.equal(b.source_start_seconds, boundary);
+    assert.equal(b.source_end_seconds, end);
+    assert.equal(a.duration_seconds, Number((oldBoundary - start + shift).toFixed(6)));
+    assert.equal(b.duration_seconds, Number((end - oldBoundary - shift).toFixed(6)));
+    assert.equal(a.end_boundary_adjustment.previous_seconds, oldBoundary);
+    assert.equal(b.start_boundary_adjustment.shift_seconds, shift);
+  }
+});
+
 test('project-subpath browser: focus, resize, repeats, persistence and offline audio', { timeout: 180000 }, async () => {
   const types = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
     json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', m4a: 'audio/mp4' };
@@ -32,6 +52,7 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     const path = new URL(req.url, 'http://localhost').pathname;
     if (!path.startsWith('/lengyanjing-app/')) { res.writeHead(404).end(); return; }
     const relative = path.slice('/lengyanjing-app/'.length) || 'index.html';
+    if (relative === 'migration-seed.html') { res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>Migration test</title><link rel="icon" href="./icon.svg">'); return; }
     const file = new URL(relative, root);
     if (!file.href.startsWith(root.href)) { res.writeHead(403).end(); return; }
     try {
@@ -140,6 +161,33 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.getByRole('button', { name: '播放所选', exact: true }).click();
     await page.waitForFunction(() => !document.getElementById('audio').paused && document.getElementById('audio').currentTime > 0);
     await page.getByRole('button', { name: '停止', exact: true }).click();
+    await context.setOffline(false);
+    // Simulate an existing v1 install with stale affected clips; v2 must keep the
+    // other downloaded clips and replace these ten, not merely rename caches.
+    await page.goto(`${address}migration-seed.html`);
+    await page.evaluate(async () => {
+      const old = await caches.open('lengyan-audio-v1');
+      const current = await caches.open('lengyan-audio-v2');
+      for (const request of await current.keys()) await old.put(request, await current.match(request));
+      for (const id of ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141']) await old.put(new URL(`audio/${id}.m4a`, location.href), new Response('stale-v1-audio'));
+      await caches.delete('lengyan-audio-v2');
+      for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
+    });
+    await page.goto(address);
+    await page.locator('.entry').last().waitFor();
+    await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('已缓存 141 / 141'));
+    const migrated = await page.evaluate(async () => {
+      const cache = await caches.open('lengyan-audio-v2');
+      const hashes = {};
+      for (const id of ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141', '001']) {
+        const response = await cache.match(new URL(`audio/${id}.m4a`, location.href));
+        if (!response) throw new Error(`Missing ${id}: ${JSON.stringify((await cache.keys()).map(request => request.url))}; location=${location.href}`);
+        hashes[`audio/${id}.m4a`] = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()))).map(n => n.toString(16).padStart(2, '0')).join('');
+      }
+      return hashes;
+    });
+    const expected = JSON.parse(await readFile(new URL('audio-hashes.json', root)));
+    for (const [file, hash] of Object.entries(migrated)) assert.equal(hash, expected[file], file);
     assert.deepEqual(errors, []);
     console.log('Verified 320/390 portrait, 844×390 landscape, 768/1440 layouts; focus + font + resize + repeats + saved sets + 141 offline clips + Range + offline playback; no browser errors.');
   } finally {

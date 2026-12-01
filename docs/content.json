@@ -530,8 +530,8 @@
       "left_number": 5,
       "text": "跋啰毖地耶 叱陀你 阿迦啰密唎柱",
       "source_start_seconds": 181.245,
-      "source_end_seconds": 185.795,
-      "duration_seconds": 4.55,
+      "source_end_seconds": 185.295,
+      "duration_seconds": 4.05,
       "audio_file": "audio/028.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
@@ -539,7 +539,17 @@
         "low_model_text_probability_not_a_timing_accuracy_score"
       ],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/028_第一会_p06_A_05.m4a"
+      "original_audio_file": "audio/028_第一会_p06_A_05.m4a",
+      "end_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 185.795,
+        "corrected_seconds": 185.295,
+        "shift_seconds": -0.5,
+        "left_chunk_id": "S1-P06-A-N05",
+        "right_chunk_id": "S1-P06-A-N06",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 29,
@@ -550,15 +560,25 @@
       "block": "A",
       "left_number": 6,
       "text": "般唎怛啰耶 儜揭唎 萨啰婆 盘陀那 目叉尼",
-      "source_start_seconds": 185.795,
+      "source_start_seconds": 185.295,
       "source_end_seconds": 190.515,
-      "duration_seconds": 4.72,
+      "duration_seconds": 5.22,
       "audio_file": "audio/029.m4a",
-      "start_boundary_method": "forced_alignment_and_pause",
+      "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
       "timing_review_flags": [],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/029_第一会_p06_A_06.m4a"
+      "original_audio_file": "audio/029_第一会_p06_A_06.m4a",
+      "start_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 185.795,
+        "corrected_seconds": 185.295,
+        "shift_seconds": -0.5,
+        "left_chunk_id": "S1-P06-A-N05",
+        "right_chunk_id": "S1-P06-A-N06",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 30,
@@ -998,14 +1018,24 @@
       "left_number": 3,
       "text": "虎昕 都卢雍 悉耽婆那",
       "source_start_seconds": 300.565,
-      "source_end_seconds": 304.07,
-      "duration_seconds": 3.505,
+      "source_end_seconds": 303.57,
+      "duration_seconds": 3.005,
       "audio_file": "audio/052.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
       "timing_review_flags": [],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/052_第二会_p09_A_03.m4a"
+      "original_audio_file": "audio/052_第二会_p09_A_03.m4a",
+      "end_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 304.07,
+        "corrected_seconds": 303.57,
+        "shift_seconds": -0.5,
+        "left_chunk_id": "S2-P09-A-N03",
+        "right_chunk_id": "S2-P09-A-N04",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 53,
@@ -1016,17 +1046,27 @@
       "block": "A",
       "left_number": 4,
       "text": "虎昕 都卢雍 波啰瑟地耶 三般叉 羯啰啰",
-      "source_start_seconds": 304.07,
+      "source_start_seconds": 303.57,
       "source_end_seconds": 307.745,
-      "duration_seconds": 3.675,
+      "duration_seconds": 4.175,
       "audio_file": "audio/053.m4a",
-      "start_boundary_method": "forced_alignment_and_pause",
+      "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
       "timing_review_flags": [
         "low_model_text_probability_not_a_timing_accuracy_score"
       ],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/053_第二会_p09_A_04.m4a"
+      "original_audio_file": "audio/053_第二会_p09_A_04.m4a",
+      "start_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 304.07,
+        "corrected_seconds": 303.57,
+        "shift_seconds": -0.5,
+        "left_chunk_id": "S2-P09-A-N03",
+        "right_chunk_id": "S2-P09-A-N04",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 54,
@@ -1344,14 +1384,24 @@
       "left_number": 2,
       "text": "忙娑 诃唎南 谜陀 诃唎南 摩阇 诃唎南",
       "source_start_seconds": 400.915,
-      "source_end_seconds": 406.12,
-      "duration_seconds": 5.205,
+      "source_end_seconds": 405.12,
+      "duration_seconds": 4.205,
       "audio_file": "audio/070.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
       "timing_review_flags": [],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/070_第三会_p12_B_02.m4a"
+      "original_audio_file": "audio/070_第三会_p12_B_02.m4a",
+      "end_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 406.12,
+        "corrected_seconds": 405.12,
+        "shift_seconds": -1.0,
+        "left_chunk_id": "S3-P12-B-N02",
+        "right_chunk_id": "S3-P12-B-N03",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 71,
@@ -1362,17 +1412,27 @@
       "block": "B",
       "left_number": 3,
       "text": "阇多 诃唎女 视比多 诃唎南 毗多 诃唎南",
-      "source_start_seconds": 406.12,
+      "source_start_seconds": 405.12,
       "source_end_seconds": 409.575,
-      "duration_seconds": 3.455,
+      "duration_seconds": 4.455,
       "audio_file": "audio/071.m4a",
-      "start_boundary_method": "forced_alignment_and_pause",
+      "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
       "timing_review_flags": [
         "some_character_times_unresolved"
       ],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/071_第三会_p12_B_03.m4a"
+      "original_audio_file": "audio/071_第三会_p12_B_03.m4a",
+      "start_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 406.12,
+        "corrected_seconds": 405.12,
+        "shift_seconds": -1.0,
+        "left_chunk_id": "S3-P12-B-N02",
+        "right_chunk_id": "S3-P12-B-N03",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 72,
@@ -1918,8 +1978,8 @@
       "left_number": 1,
       "text": "毗地夜 遮唎弊泮 者都啰 缚耆你弊泮 跋阇啰 俱摩唎",
       "source_start_seconds": 570.295,
-      "source_end_seconds": 575.555,
-      "duration_seconds": 5.26,
+      "source_end_seconds": 576.155,
+      "duration_seconds": 5.86,
       "audio_file": "audio/100.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
@@ -1927,7 +1987,17 @@
         "some_character_times_unresolved"
       ],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/100_第四会_p16_B_01.m4a"
+      "original_audio_file": "audio/100_第四会_p16_B_01.m4a",
+      "end_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 575.555,
+        "corrected_seconds": 576.155,
+        "shift_seconds": 0.6,
+        "left_chunk_id": "S4-P16-B-N01",
+        "right_chunk_id": "S4-P16-B-N02",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 101,
@@ -1938,15 +2008,25 @@
       "block": "B",
       "left_number": 2,
       "text": "毗陀夜 啰誓弊泮 摩诃波啰丁羊 乂耆唎弊泮",
-      "source_start_seconds": 575.555,
+      "source_start_seconds": 576.155,
       "source_end_seconds": 581.235,
-      "duration_seconds": 5.68,
+      "duration_seconds": 5.08,
       "audio_file": "audio/101.m4a",
-      "start_boundary_method": "forced_alignment_and_pause",
+      "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
       "timing_review_flags": [],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/101_第四会_p16_B_02.m4a"
+      "original_audio_file": "audio/101_第四会_p16_B_02.m4a",
+      "start_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 575.555,
+        "corrected_seconds": 576.155,
+        "shift_seconds": 0.6,
+        "left_chunk_id": "S4-P16-B-N01",
+        "right_chunk_id": "S4-P16-B-N02",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 102,
@@ -2694,8 +2774,8 @@
       "left_number": 4,
       "text": "哆侄他 唵 阿那隶 毗舍提 鞞啰 跋阇啰 陀唎",
       "source_start_seconds": 746.725,
-      "source_end_seconds": 751.58,
-      "duration_seconds": 4.855,
+      "source_end_seconds": 752.08,
+      "duration_seconds": 5.355,
       "audio_file": "audio/140.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
@@ -2703,7 +2783,17 @@
         "low_model_text_probability_not_a_timing_accuracy_score"
       ],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/140_第五会_p22_A_04.m4a"
+      "original_audio_file": "audio/140_第五会_p22_A_04.m4a",
+      "end_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 751.58,
+        "corrected_seconds": 752.08,
+        "shift_seconds": 0.5,
+        "left_chunk_id": "S5-P22-A-N04",
+        "right_chunk_id": "S5-P22-A-N05",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     },
     {
       "order": 141,
@@ -2714,17 +2804,27 @@
       "block": "A",
       "left_number": 5,
       "text": "盘陀盘陀你 跋阇啰 谤尼泮 虎昕都嚧瓮泮 娑婆诃",
-      "source_start_seconds": 751.58,
+      "source_start_seconds": 752.08,
       "source_end_seconds": 756.947312,
-      "duration_seconds": 5.367312,
+      "duration_seconds": 4.867312,
       "audio_file": "audio/141.m4a",
-      "start_boundary_method": "forced_alignment_and_pause",
+      "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
       "timing_review_flags": [
         "some_character_times_unresolved"
       ],
       "listening_review_status": "not_human_reviewed",
-      "original_audio_file": "audio/141_第五会_p22_A_05.m4a"
+      "original_audio_file": "audio/141_第五会_p22_A_05.m4a",
+      "start_boundary_adjustment": {
+        "date": "2026-12-01",
+        "kind": "user_requested_shared_boundary_shift",
+        "previous_seconds": 751.58,
+        "corrected_seconds": 752.08,
+        "shift_seconds": 0.5,
+        "left_chunk_id": "S5-P22-A-N04",
+        "right_chunk_id": "S5-P22-A-N05",
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      }
     }
   ],
   "text_review": {
@@ -2752,5 +2852,57 @@
       "S4-P16-B-N02",
       "S5-P22-A-N05"
     ]
-  }
+  },
+  "boundary_adjustments": [
+    {
+      "date": "2026-12-01",
+      "kind": "user_requested_shared_boundary_shift",
+      "previous_seconds": 185.795,
+      "corrected_seconds": 185.295,
+      "shift_seconds": -0.5,
+      "left_chunk_id": "S1-P06-A-N05",
+      "right_chunk_id": "S1-P06-A-N06",
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "user_requested_shared_boundary_shift",
+      "previous_seconds": 304.07,
+      "corrected_seconds": 303.57,
+      "shift_seconds": -0.5,
+      "left_chunk_id": "S2-P09-A-N03",
+      "right_chunk_id": "S2-P09-A-N04",
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "user_requested_shared_boundary_shift",
+      "previous_seconds": 406.12,
+      "corrected_seconds": 405.12,
+      "shift_seconds": -1.0,
+      "left_chunk_id": "S3-P12-B-N02",
+      "right_chunk_id": "S3-P12-B-N03",
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "user_requested_shared_boundary_shift",
+      "previous_seconds": 575.555,
+      "corrected_seconds": 576.155,
+      "shift_seconds": 0.6,
+      "left_chunk_id": "S4-P16-B-N01",
+      "right_chunk_id": "S4-P16-B-N02",
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+    },
+    {
+      "date": "2026-12-01",
+      "kind": "user_requested_shared_boundary_shift",
+      "previous_seconds": 751.58,
+      "corrected_seconds": 752.08,
+      "shift_seconds": 0.5,
+      "left_chunk_id": "S5-P22-A-N04",
+      "right_chunk_id": "S5-P22-A-N05",
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+    }
+  ]
 }

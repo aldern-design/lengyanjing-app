@@ -1,12 +1,30 @@
-const SHELL_CACHE = 'lengyan-shell-v1';
-const AUDIO_CACHE = 'lengyan-audio-v1';
+const SHELL_CACHE = 'lengyan-shell-v2';
+const AUDIO_CACHE = 'lengyan-audio-v2';
 const ROOT = new URL('./', self.location.href);
 const SHELL = ['./', 'index.html', 'style.css', 'app.mjs', 'core.mjs', 'content.json',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
 const audioURLs = () => Array.from({ length: 141 }, (_, index) => new URL(`audio/${String(index + 1).padStart(3, '0')}.m4a`, ROOT).href);
 
+async function migrateAudio() {
+  const previous = 'lengyan-audio-v1';
+  if (!(await caches.keys()).includes(previous)) return;
+  const old = await caches.open(previous);
+  const cache = await caches.open(AUDIO_CACHE);
+  for (const url of audioURLs()) {
+    const saved = await old.match(url);
+    if (!saved) continue;
+    if (['028.m4a', '029.m4a', '052.m4a', '053.m4a', '070.m4a', '071.m4a', '100.m4a', '101.m4a', '140.m4a', '141.m4a'].some(name => url.endsWith(`/${name}`))) {
+      const response = await fetch(url, { cache: 'reload' });
+      if (!response.ok || response.status === 206) throw new Error(`更新音频失败：HTTP ${response.status}`);
+      await cache.put(url, response);
+    } else await cache.put(url, saved);
+  }
+}
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL)));
+  event.waitUntil(Promise.all([
+    caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })))),
+    migrateAudio(),
+  ]));
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -59,7 +77,7 @@ async function downloadAll(progress) {
   let count = 0;
   for (const url of audioURLs()) {
     if (!await cache.match(url)) {
-      const response = await fetch(url);
+      const response = await fetch(url, { cache: 'reload' });
       if (!response.ok || response.status === 206) throw new Error(`音频下载失败：HTTP ${response.status}`);
       await cache.put(url, response);
     }
