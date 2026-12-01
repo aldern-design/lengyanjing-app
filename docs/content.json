@@ -1,10 +1,10 @@
 {
-  "status": "automatically_aligned_listening_review_pending",
+  "status": "automatically_aligned_two_final_clips_user_listening_approved",
   "source_sha256": "dad6037c5e00b34e84cff5eca80e8bb1bc333f28ea68ae996404a715a25e6e28",
   "source_duration_seconds": 756.9473125,
   "opening_and_closing_prayers": "No separate clips: recognition probes indicate this recording starts with the first numbered entry and ends with the last numbered entry.",
   "method": "Whisper small / stable-ts; bounded refinement on printed page 2; two acoustic templates cross-check all 15 repeated prefixes on pages 13-14; cuts placed between entries with original intervening pauses retained.",
-  "timing_caveat": "自动对齐并非人工试听验证。时界标记用于安排复核优先次序，不是准确率。原稿中 13 条文字疑点已由用户于 2026-12-01 确认读法；此确认不代表音频时界已核定。",
+  "timing_caveat": "第 140、141 段已由用户试听批准，仅移除这两段的时界复核标记。其余 139 段未人工试听，18 段保留自动时界提示。文字核定和数值边界调整不代表其他音频已完成试听。",
   "entry_count": 141,
   "entries": [
     {
@@ -2792,22 +2792,20 @@
       "left_number": 4,
       "text": "哆侄他 唵 阿那隶 毗舍提 鞞啰 跋阇啰 陀唎",
       "source_start_seconds": 746.725,
-      "source_end_seconds": 751.48,
-      "duration_seconds": 4.755,
+      "source_end_seconds": 751.08,
+      "duration_seconds": 4.355,
       "audio_file": "audio/140.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
-      "timing_review_flags": [
-        "low_model_text_probability_not_a_timing_accuracy_score"
-      ],
-      "listening_review_status": "not_human_reviewed",
+      "timing_review_flags": [],
+      "listening_review_status": "user_listening_approved",
       "original_audio_file": "audio/140_第五会_p22_A_04.m4a",
       "end_boundary_adjustment": {
         "date": "2026-12-01",
         "kind": "user_requested_shared_boundary_shift",
         "previous_seconds": 751.58,
-        "corrected_seconds": 751.48,
-        "shift_seconds": -0.1,
+        "corrected_seconds": 751.08,
+        "shift_seconds": -0.5,
         "left_chunk_id": "S5-P22-A-N04",
         "right_chunk_id": "S5-P22-A-N05",
         "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
@@ -2818,8 +2816,27 @@
             "corrected_seconds": 751.48,
             "shift_seconds": -0.6,
             "scope": "User requested 0.600 seconds less at end of left clip after reviewing first correction."
+          },
+          {
+            "date": "2026-12-01",
+            "previous_seconds": 751.48,
+            "corrected_seconds": 751.08,
+            "shift_seconds": -0.4,
+            "scope": "Additional transfer from clip 140 end to clip 141 beginning; exact preview bytes user approved."
           }
         ]
+      },
+      "listening_approval": {
+        "date": "2026-12-01",
+        "scope": "User listened to and approved only final local r5 clips 140 and 141; requested their flags removed.",
+        "approved_chunk_ids": [
+          "S5-P22-A-N04",
+          "S5-P22-A-N05"
+        ],
+        "approved_audio_sha256": {
+          "140": "1c4f59d3815343a5f8834f1e6f3613516353c57895b62d5939762d5aa932b381",
+          "141": "d34b935e1e0e950631a5cf682f6b4f3248b7e1c4abbfeb084cd11f5e6b811f85"
+        }
       }
     },
     {
@@ -2831,23 +2848,21 @@
       "block": "A",
       "left_number": 5,
       "text": "盘陀盘陀你 跋阇啰 谤尼泮 虎昕都嚧瓮泮 娑婆诃",
-      "source_start_seconds": 751.48,
+      "source_start_seconds": 751.08,
       "source_end_seconds": 756.947312,
-      "duration_seconds": 5.467312,
+      "duration_seconds": 5.867312,
       "audio_file": "audio/141.m4a",
       "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
-      "timing_review_flags": [
-        "some_character_times_unresolved"
-      ],
-      "listening_review_status": "not_human_reviewed",
+      "timing_review_flags": [],
+      "listening_review_status": "user_listening_approved",
       "original_audio_file": "audio/141_第五会_p22_A_05.m4a",
       "start_boundary_adjustment": {
         "date": "2026-12-01",
         "kind": "user_requested_shared_boundary_shift",
         "previous_seconds": 751.58,
-        "corrected_seconds": 751.48,
-        "shift_seconds": -0.1,
+        "corrected_seconds": 751.08,
+        "shift_seconds": -0.5,
         "left_chunk_id": "S5-P22-A-N04",
         "right_chunk_id": "S5-P22-A-N05",
         "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
@@ -2858,8 +2873,27 @@
             "corrected_seconds": 751.48,
             "shift_seconds": -0.6,
             "scope": "User requested 0.600 seconds less at end of left clip after reviewing first correction."
+          },
+          {
+            "date": "2026-12-01",
+            "previous_seconds": 751.48,
+            "corrected_seconds": 751.08,
+            "shift_seconds": -0.4,
+            "scope": "Additional transfer from clip 140 end to clip 141 beginning; exact preview bytes user approved."
           }
         ]
+      },
+      "listening_approval": {
+        "date": "2026-12-01",
+        "scope": "User listened to and approved only final local r5 clips 140 and 141; requested their flags removed.",
+        "approved_chunk_ids": [
+          "S5-P22-A-N04",
+          "S5-P22-A-N05"
+        ],
+        "approved_audio_sha256": {
+          "140": "1c4f59d3815343a5f8834f1e6f3613516353c57895b62d5939762d5aa932b381",
+          "141": "d34b935e1e0e950631a5cf682f6b4f3248b7e1c4abbfeb084cd11f5e6b811f85"
+        }
       }
     }
   ],
@@ -2952,8 +2986,8 @@
       "date": "2026-12-01",
       "kind": "user_requested_shared_boundary_shift",
       "previous_seconds": 751.58,
-      "corrected_seconds": 751.48,
-      "shift_seconds": -0.1,
+      "corrected_seconds": 751.08,
+      "shift_seconds": -0.5,
       "left_chunk_id": "S5-P22-A-N04",
       "right_chunk_id": "S5-P22-A-N05",
       "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
@@ -2964,8 +2998,29 @@
           "corrected_seconds": 751.48,
           "shift_seconds": -0.6,
           "scope": "User requested 0.600 seconds less at end of left clip after reviewing first correction."
+        },
+        {
+          "date": "2026-12-01",
+          "previous_seconds": 751.48,
+          "corrected_seconds": 751.08,
+          "shift_seconds": -0.4,
+          "scope": "Additional transfer from clip 140 end to clip 141 beginning; exact preview bytes user approved."
         }
       ]
+    }
+  ],
+  "listening_approvals": [
+    {
+      "date": "2026-12-01",
+      "scope": "User listened to and approved only final local r5 clips 140 and 141; requested their flags removed.",
+      "approved_chunk_ids": [
+        "S5-P22-A-N04",
+        "S5-P22-A-N05"
+      ],
+      "approved_audio_sha256": {
+        "140": "1c4f59d3815343a5f8834f1e6f3613516353c57895b62d5939762d5aa932b381",
+        "141": "d34b935e1e0e950631a5cf682f6b4f3248b7e1c4abbfeb084cd11f5e6b811f85"
+      }
     }
   ]
 }

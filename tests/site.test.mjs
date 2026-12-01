@@ -12,11 +12,15 @@ test('all 141 audio mappings match verified hashes and preserve review metadata'
   const hashes = JSON.parse(await readFile(new URL('audio-hashes.json', root)));
   assert.equal(manifest.entries.length, 141);
   assert.equal(Object.keys(hashes).length, 141);
-  assert.equal(manifest.entries.filter(entry => entry.timing_review_flags.length).length, 20);
+  assert.equal(manifest.entries.filter(entry => entry.timing_review_flags.length).length, 18);
   assert.equal(manifest.text_review.resolved_chunk_ids.length, 13);
   for (const [i, entry] of manifest.entries.entries()) {
     assert.equal(entry.order, i + 1);
-    assert.equal(entry.listening_review_status, 'not_human_reviewed');
+    assert.equal(entry.listening_review_status, entry.order >= 140 ? 'user_listening_approved' : 'not_human_reviewed');
+    if (entry.order >= 140) {
+      assert.deepEqual(entry.timing_review_flags, []);
+      assert.equal(entry.listening_approval.approved_audio_sha256[String(entry.order)], hashes[entry.audio_file]);
+    }
     assert.equal(entry.text_review_required, false);
     assert.ok(!entry.text.includes('？'));
     assert.equal(createHash('sha256').update(await readFile(new URL(entry.audio_file, root))).digest('hex'), hashes[entry.audio_file]);
@@ -32,7 +36,7 @@ test('user boundary adjustments transfer requested durations without altering ou
     [52, 53, 300.565, 304.07, 303.57, 307.745, -0.5],
     [70, 71, 400.915, 406.12, 405.12, 409.575, -1],
     [100, 101, 570.295, 575.555, 576.155, 581.235, 0.6],
-    [140, 141, 746.725, 751.58, 751.48, 756.947312, -0.1],
+    [140, 141, 746.725, 751.58, 751.08, 756.947312, -0.5],
   ]) {
     const a = manifest.entries[left - 1], b = manifest.entries[right - 1];
     assert.equal(a.source_start_seconds, start);
@@ -77,6 +81,8 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.goto(address);
     await page.locator('.entry').last().waitFor();
     assert.equal(await page.locator('.entry').count(), 141);
+    assert.match(await page.locator('#review-summary').textContent(), /2 段已由用户试听批准，139 段未人工试听；18 段/);
+    assert.equal(await page.locator('#entry-140 .flag, #entry-141 .flag').count(), 0);
     await page.getByLabel('选择第 3 段，左侧编号 3', { exact: true }).check();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
     await page.getByLabel('保存当前所选', { exact: true }).fill('测试温习');
@@ -167,16 +173,16 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await context.setOffline(false);
     // All supported upgrade routes must retain downloads and replace only the
     // clips changed since that version, not merely rename caches.
-    for (const version of ['v1', 'v2', 'v3']) {
+    for (const version of ['v1', 'v2', 'v3', 'v4']) {
     await page.goto(`${address}migration-seed.html`);
     const changedIDs = version === 'v1' ? ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141'] :
       version === 'v2' ? ['028', '029', '140', '141'] : ['140', '141'];
     await page.evaluate(async ({ version, changedIDs }) => {
       const old = await caches.open(`lengyan-audio-${version}`);
-      const current = await caches.open('lengyan-audio-v4');
+      const current = await caches.open('lengyan-audio-v5');
       for (const request of await current.keys()) await old.put(request, await current.match(request));
       for (const id of changedIDs) await old.put(new URL(`audio/${id}.m4a`, location.href), new Response('stale-audio'));
-      await caches.delete('lengyan-audio-v4');
+      await caches.delete('lengyan-audio-v5');
       for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
     }, { version, changedIDs });
     audioRequests.length = 0;
@@ -184,7 +190,7 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.locator('.entry').last().waitFor();
     await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('已缓存 141 / 141'));
     const migrated = await page.evaluate(async () => {
-      const cache = await caches.open('lengyan-audio-v4');
+      const cache = await caches.open('lengyan-audio-v5');
       const hashes = {};
       for (const id of ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141', '001']) {
         const response = await cache.match(new URL(`audio/${id}.m4a`, location.href));

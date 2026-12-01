@@ -425,6 +425,11 @@ try {
   const manifest = await response.json();
   entries = manifest.entries;
   if (entries.length !== 141) throw new Error('资料段数不符');
+  const approved = entries.filter(entry => entry.listening_review_status === 'user_listening_approved').length;
+  const flagged = entries.filter(entry => entry.timing_review_flags.length).length;
+  const reviewText = `${approved} 段已由用户试听批准，${entries.length - approved} 段未人工试听；${flagged} 段保留时界待复核提示。未标记不代表已经核定。`;
+  $('review-summary').textContent = `文字疑点已按用户确认读法修订。${reviewText}`;
+  $('review-details').textContent = reviewText;
   order = entries.map(entry => entry.order);
   selected = new Set([order[0]]);
   try {
