@@ -530,8 +530,8 @@
       "left_number": 5,
       "text": "跋啰毖地耶 叱陀你 阿迦啰密唎柱",
       "source_start_seconds": 181.245,
-      "source_end_seconds": 185.295,
-      "duration_seconds": 4.05,
+      "source_end_seconds": 185.495,
+      "duration_seconds": 4.25,
       "audio_file": "audio/028.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
@@ -544,11 +544,20 @@
         "date": "2026-12-01",
         "kind": "user_requested_shared_boundary_shift",
         "previous_seconds": 185.795,
-        "corrected_seconds": 185.295,
-        "shift_seconds": -0.5,
+        "corrected_seconds": 185.495,
+        "shift_seconds": -0.3,
         "left_chunk_id": "S1-P06-A-N05",
         "right_chunk_id": "S1-P06-A-N06",
-        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
+        "refinement_history": [
+          {
+            "date": "2026-12-01",
+            "previous_seconds": 185.295,
+            "corrected_seconds": 185.495,
+            "shift_seconds": 0.2,
+            "scope": "User requested 0.200 seconds more at end of left clip after reviewing first correction."
+          }
+        ]
       }
     },
     {
@@ -560,9 +569,9 @@
       "block": "A",
       "left_number": 6,
       "text": "般唎怛啰耶 儜揭唎 萨啰婆 盘陀那 目叉尼",
-      "source_start_seconds": 185.295,
+      "source_start_seconds": 185.495,
       "source_end_seconds": 190.515,
-      "duration_seconds": 5.22,
+      "duration_seconds": 5.02,
       "audio_file": "audio/029.m4a",
       "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
@@ -573,11 +582,20 @@
         "date": "2026-12-01",
         "kind": "user_requested_shared_boundary_shift",
         "previous_seconds": 185.795,
-        "corrected_seconds": 185.295,
-        "shift_seconds": -0.5,
+        "corrected_seconds": 185.495,
+        "shift_seconds": -0.3,
         "left_chunk_id": "S1-P06-A-N05",
         "right_chunk_id": "S1-P06-A-N06",
-        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
+        "refinement_history": [
+          {
+            "date": "2026-12-01",
+            "previous_seconds": 185.295,
+            "corrected_seconds": 185.495,
+            "shift_seconds": 0.2,
+            "scope": "User requested 0.200 seconds more at end of left clip after reviewing first correction."
+          }
+        ]
       }
     },
     {
@@ -2858,11 +2876,20 @@
       "date": "2026-12-01",
       "kind": "user_requested_shared_boundary_shift",
       "previous_seconds": 185.795,
-      "corrected_seconds": 185.295,
-      "shift_seconds": -0.5,
+      "corrected_seconds": 185.495,
+      "shift_seconds": -0.3,
       "left_chunk_id": "S1-P06-A-N05",
       "right_chunk_id": "S1-P06-A-N06",
-      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
+      "refinement_history": [
+        {
+          "date": "2026-12-01",
+          "previous_seconds": 185.295,
+          "corrected_seconds": 185.495,
+          "shift_seconds": 0.2,
+          "scope": "User requested 0.200 seconds more at end of left clip after reviewing first correction."
+        }
+      ]
     },
     {
       "date": "2026-12-01",
