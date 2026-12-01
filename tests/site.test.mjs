@@ -23,6 +23,7 @@ test('all 141 audio mappings match verified hashes and preserve review metadata'
   }
   const text = manifest.entries.map(entry => entry.text).join('\n');
   for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
+  assert.equal(manifest.entries.find(entry => entry.chunk_id === 'S2-P09-A-N04').text, '虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰');
 });
 
 test('user boundary adjustments transfer requested durations without altering outer coverage', () => {
@@ -31,7 +32,7 @@ test('user boundary adjustments transfer requested durations without altering ou
     [52, 53, 300.565, 304.07, 303.57, 307.745, -0.5],
     [70, 71, 400.915, 406.12, 405.12, 409.575, -1],
     [100, 101, 570.295, 575.555, 576.155, 581.235, 0.6],
-    [140, 141, 746.725, 751.58, 752.08, 756.947312, 0.5],
+    [140, 141, 746.725, 751.58, 751.48, 756.947312, -0.1],
   ]) {
     const a = manifest.entries[left - 1], b = manifest.entries[right - 1];
     assert.equal(a.source_start_seconds, start);
@@ -164,17 +165,18 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.waitForFunction(() => !document.getElementById('audio').paused && document.getElementById('audio').currentTime > 0);
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await context.setOffline(false);
-    // Both supported upgrade routes must retain downloads and replace only the
+    // All supported upgrade routes must retain downloads and replace only the
     // clips changed since that version, not merely rename caches.
-    for (const version of ['v1', 'v2']) {
+    for (const version of ['v1', 'v2', 'v3']) {
     await page.goto(`${address}migration-seed.html`);
-    const changedIDs = version === 'v1' ? ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141'] : ['028', '029'];
+    const changedIDs = version === 'v1' ? ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141'] :
+      version === 'v2' ? ['028', '029', '140', '141'] : ['140', '141'];
     await page.evaluate(async ({ version, changedIDs }) => {
       const old = await caches.open(`lengyan-audio-${version}`);
-      const current = await caches.open('lengyan-audio-v3');
+      const current = await caches.open('lengyan-audio-v4');
       for (const request of await current.keys()) await old.put(request, await current.match(request));
       for (const id of changedIDs) await old.put(new URL(`audio/${id}.m4a`, location.href), new Response('stale-audio'));
-      await caches.delete('lengyan-audio-v3');
+      await caches.delete('lengyan-audio-v4');
       for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
     }, { version, changedIDs });
     audioRequests.length = 0;
@@ -182,7 +184,7 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.locator('.entry').last().waitFor();
     await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('已缓存 141 / 141'));
     const migrated = await page.evaluate(async () => {
-      const cache = await caches.open('lengyan-audio-v3');
+      const cache = await caches.open('lengyan-audio-v4');
       const hashes = {};
       for (const id of ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141', '001']) {
         const response = await cache.match(new URL(`audio/${id}.m4a`, location.href));

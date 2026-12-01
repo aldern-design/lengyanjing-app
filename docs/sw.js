@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'lengyan-shell-v3';
-const AUDIO_CACHE = 'lengyan-audio-v3';
+const SHELL_CACHE = 'lengyan-shell-v4';
+const AUDIO_CACHE = 'lengyan-audio-v4';
 const ROOT = new URL('./', self.location.href);
 const SHELL = ['./', 'index.html', 'style.css', 'app.mjs', 'core.mjs', 'content.json',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
@@ -7,14 +7,16 @@ const audioURLs = () => Array.from({ length: 141 }, (_, index) => new URL(`audio
 
 async function migrateAudio() {
   const names = await caches.keys();
-  const previous = ['lengyan-audio-v2', 'lengyan-audio-v1'].find(name => names.includes(name));
+  const previous = ['lengyan-audio-v3', 'lengyan-audio-v2', 'lengyan-audio-v1'].find(name => names.includes(name));
   if (!previous) return;
   const old = await caches.open(previous);
   const cache = await caches.open(AUDIO_CACHE);
   for (const url of audioURLs()) {
+    if (await cache.match(url)) continue;
     const saved = await old.match(url);
     if (!saved) continue;
-    const changed = previous === 'lengyan-audio-v2' ? ['028.m4a', '029.m4a'] :
+    const changed = previous === 'lengyan-audio-v3' ? ['140.m4a', '141.m4a'] :
+      previous === 'lengyan-audio-v2' ? ['028.m4a', '029.m4a', '140.m4a', '141.m4a'] :
       ['028.m4a', '029.m4a', '052.m4a', '053.m4a', '070.m4a', '071.m4a', '100.m4a', '101.m4a', '140.m4a', '141.m4a'];
     if (changed.some(name => url.endsWith(`/${name}`))) {
       const response = await fetch(url, { cache: 'reload' });

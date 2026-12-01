@@ -1063,7 +1063,7 @@
       "pdf_page": 10,
       "block": "A",
       "left_number": 4,
-      "text": "虎昕 都卢雍 波啰瑟地耶 三般叉 羯啰啰",
+      "text": "虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰",
       "source_start_seconds": 303.57,
       "source_end_seconds": 307.745,
       "duration_seconds": 4.175,
@@ -2792,8 +2792,8 @@
       "left_number": 4,
       "text": "哆侄他 唵 阿那隶 毗舍提 鞞啰 跋阇啰 陀唎",
       "source_start_seconds": 746.725,
-      "source_end_seconds": 752.08,
-      "duration_seconds": 5.355,
+      "source_end_seconds": 751.48,
+      "duration_seconds": 4.755,
       "audio_file": "audio/140.m4a",
       "start_boundary_method": "forced_alignment_and_pause",
       "text_review_required": false,
@@ -2806,11 +2806,20 @@
         "date": "2026-12-01",
         "kind": "user_requested_shared_boundary_shift",
         "previous_seconds": 751.58,
-        "corrected_seconds": 752.08,
-        "shift_seconds": 0.5,
+        "corrected_seconds": 751.48,
+        "shift_seconds": -0.1,
         "left_chunk_id": "S5-P22-A-N04",
         "right_chunk_id": "S5-P22-A-N05",
-        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
+        "refinement_history": [
+          {
+            "date": "2026-12-01",
+            "previous_seconds": 752.08,
+            "corrected_seconds": 751.48,
+            "shift_seconds": -0.6,
+            "scope": "User requested 0.600 seconds less at end of left clip after reviewing first correction."
+          }
+        ]
       }
     },
     {
@@ -2822,9 +2831,9 @@
       "block": "A",
       "left_number": 5,
       "text": "盘陀盘陀你 跋阇啰 谤尼泮 虎昕都嚧瓮泮 娑婆诃",
-      "source_start_seconds": 752.08,
+      "source_start_seconds": 751.48,
       "source_end_seconds": 756.947312,
-      "duration_seconds": 4.867312,
+      "duration_seconds": 5.467312,
       "audio_file": "audio/141.m4a",
       "start_boundary_method": "user_requested_shared_boundary_shift",
       "text_review_required": false,
@@ -2837,11 +2846,20 @@
         "date": "2026-12-01",
         "kind": "user_requested_shared_boundary_shift",
         "previous_seconds": 751.58,
-        "corrected_seconds": 752.08,
-        "shift_seconds": 0.5,
+        "corrected_seconds": 751.48,
+        "shift_seconds": -0.1,
         "left_chunk_id": "S5-P22-A-N04",
         "right_chunk_id": "S5-P22-A-N05",
-        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+        "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
+        "refinement_history": [
+          {
+            "date": "2026-12-01",
+            "previous_seconds": 752.08,
+            "corrected_seconds": 751.48,
+            "shift_seconds": -0.6,
+            "scope": "User requested 0.600 seconds less at end of left clip after reviewing first correction."
+          }
+        ]
       }
     }
   ],
@@ -2871,6 +2889,15 @@
       "S5-P22-A-N05"
     ]
   },
+  "text_corrections": [
+    {
+      "date": "2026-12-01",
+      "chunk_id": "S2-P09-A-N04",
+      "previous_text": "虎昕 都卢雍 波啰瑟地耶 三般叉 羯啰啰",
+      "corrected_text": "虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰",
+      "scope": "Exact user-confirmed text replacement only; audio, timestamps and review flags unchanged."
+    }
+  ],
   "boundary_adjustments": [
     {
       "date": "2026-12-01",
@@ -2925,11 +2952,20 @@
       "date": "2026-12-01",
       "kind": "user_requested_shared_boundary_shift",
       "previous_seconds": 751.58,
-      "corrected_seconds": 752.08,
-      "shift_seconds": 0.5,
+      "corrected_seconds": 751.48,
+      "shift_seconds": -0.1,
       "left_chunk_id": "S5-P22-A-N04",
       "right_chunk_id": "S5-P22-A-N05",
-      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained."
+      "scope": "Only this shared boundary adjusted at user request; automatic review flags and listening statuses retained.",
+      "refinement_history": [
+        {
+          "date": "2026-12-01",
+          "previous_seconds": 752.08,
+          "corrected_seconds": 751.48,
+          "shift_seconds": -0.6,
+          "scope": "User requested 0.600 seconds less at end of left clip after reviewing first correction."
+        }
+      ]
     }
   ]
 }
