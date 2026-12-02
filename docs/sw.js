@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'lengyan-shell-v5';
+const SHELL_CACHE = 'lengyan-shell-v6';
 const AUDIO_CACHE = 'lengyan-audio-v5';
 const ROOT = new URL('./', self.location.href);
 const SHELL = ['./', 'index.html', 'style.css', 'app.mjs', 'core.mjs', 'content.json',

@@ -81,8 +81,9 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.goto(address);
     await page.locator('.entry').last().waitFor();
     assert.equal(await page.locator('.entry').count(), 141);
-    assert.match(await page.locator('#review-summary').textContent(), /2 段已由用户试听批准，139 段未人工试听；18 段/);
-    assert.equal(await page.locator('#entry-140 .flag, #entry-141 .flag').count(), 0);
+    const reviewWarnings = /时界待复核|未人工试听|试听批准|复核状态|全文校勘/;
+    assert.equal(await page.locator('.flag, #review-summary, #review-details').count(), 0);
+    assert.doesNotMatch(await page.locator('body').innerText(), reviewWarnings);
     await page.getByLabel('选择第 3 段，左侧编号 3', { exact: true }).check();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
     await page.getByLabel('保存当前所选', { exact: true }).fill('测试温习');
@@ -91,6 +92,7 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.getByRole('button', { name: '播放所选', exact: true }).click();
     await page.waitForFunction(() => !document.getElementById('audio').paused);
     assert.equal(await page.locator('#focus-view').isVisible(), true);
+    assert.doesNotMatch(await page.locator('#focus-view').innerText(), reviewWarnings);
     assert.equal(await page.locator('.focus-entry').count(), 2);
     assert.equal(await page.locator('.focus-entry.current').getAttribute('data-id'), '1');
     await page.getByRole('button', { name: '放大经文字号' }).click();
@@ -128,7 +130,10 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.locator('#gap').fill('0');
     await page.locator('#gap').press('Tab');
     await page.getByRole('button', { name: '播放所选', exact: true }).click();
-    await page.waitForFunction(() => !document.getElementById('audio').paused);
+    await page.waitForFunction(() => {
+      const audio = document.getElementById('audio');
+      return !audio.paused && Number.isFinite(audio.duration);
+    });
     // Seeking to the real end exercises the browser's ended event and real queue integration.
     await page.evaluate(() => { const audio = document.getElementById('audio'); audio.currentTime = audio.duration - 0.05; });
     await page.waitForFunction(() => document.getElementById('play-status').textContent.includes('第 2 / 2 遍'));
@@ -141,7 +146,10 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.setViewportSize({ width: 320, height: 568 });
     const longest = manifest.entries.reduce((a, b) => a.text.length > b.text.length ? a : b);
     await page.locator(`#entry-${longest.order} .entry-play`).click();
-    await page.waitForFunction(() => !document.getElementById('audio').paused);
+    await page.waitForFunction(() => {
+      const audio = document.getElementById('audio');
+      return !audio.paused && Number.isFinite(audio.duration);
+    });
     for (let i = 0; i < 6; i++) await page.getByRole('button', { name: '放大经文字号' }).click();
     await page.evaluate(() => { const audio = document.getElementById('audio'); audio.currentTime = audio.duration / 2; });
     await page.waitForFunction(() => {
@@ -154,6 +162,8 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await page.getByRole('button', { name: '返回选段', exact: true }).click();
     await page.getByRole('button', { name: /离线与使用说明/ }).click();
+    assert.doesNotMatch(await page.locator('#help').innerText(), reviewWarnings);
+    assert.match(await page.locator('#help').innerText(), /无法保证 iPhone 锁屏/);
     await page.getByRole('button', { name: '下载 / 检查全部离线音频' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: '下载 / 检查全部离线音频' }).click();
     await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('141 / 141'), { timeout: 60000 });
