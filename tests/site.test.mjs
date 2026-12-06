@@ -333,3 +333,104 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('stale lengyan-shell-v6 service worker auto-upgrades to v8 and surfaces top 4 toggles without manual cache clear', { timeout: 60000 }, async () => {
+  const types = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
+    json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', m4a: 'audio/mp4' };
+  let serveV6 = true;
+  const v6Html = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8"><link rel="icon" href="./icon.svg"><title>v6 stale</title></head><body><h1 id="legacy-v6">旧版缓存页面</h1><script type="module">await navigator.serviceWorker.register('./sw.js');</script></body></html>`;
+  const v6Sw = `const SHELL_CACHE = 'lengyan-shell-v6';
+const ROOT = new URL('./', self.location.href);
+const SHELL = ['./', 'index.html', 'icon.svg'].map(p => new URL(p, ROOT).href);
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    const cached = await cache.match(event.request.url);
+    return cached || fetch(event.request);
+  })());
+});`;
+
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url, 'http://localhost').pathname;
+    if (!path.startsWith('/lengyanjing-app/')) { res.writeHead(404).end(); return; }
+    const relative = path.slice('/lengyanjing-app/'.length) || 'index.html';
+    if (serveV6 && (relative === 'index.html' || relative === '')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(v6Html);
+      return;
+    }
+    if (serveV6 && relative === 'sw.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(v6Sw);
+      return;
+    }
+    const file = new URL(relative, root);
+    if (!file.href.startsWith(root.href)) { res.writeHead(403).end(); return; }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': types[relative.split('.').at(-1)] || 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = `http://127.0.0.1:${server.address().port}/lengyanjing-app/`;
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+
+    // Step 1: Returning user previously visited v6 and is actively controlled by lengyan-shell-v6
+    await page.goto(address);
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.evaluate(() => {
+      localStorage.setItem('lengyan-practice-v1', JSON.stringify({
+        settings: { mode: 'loop', count: 5, gap: 1, speed: 0.9, font: 30 },
+        selected: [2, 5],
+        sets: [{ name: '旧版早课', ids: [2, 5] }],
+      }));
+    });
+    assert.equal(await page.locator('.layer-chip').count(), 0);
+    assert.deepEqual(await page.evaluate(() => caches.keys()), ['lengyan-shell-v6']);
+
+    // Step 2: v8 deploys on server; user navigates once WITHOUT clearing cache or unregistering SW
+    serveV6 = false;
+    await page.goto(address);
+    await page.locator('.practice-layers .layer-chip').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('.entry').last().waitFor({ timeout: 15000 });
+
+    // Step 3: Verify v8 auto-activated, purged lengyan-shell-v6, preserved localStorage, and displays all 4 chips above the mobile fold
+    const cacheNames = await page.evaluate(() => caches.keys());
+    assert.ok(cacheNames.includes('lengyan-shell-v8'), JSON.stringify(cacheNames));
+    assert.ok(!cacheNames.includes('lengyan-shell-v6'), JSON.stringify(cacheNames));
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.ok((await page.locator('#saved-sets').textContent()).includes('旧版早课'));
+
+    const topChipsBox = await page.locator('.practice-layers').boundingBox();
+    assert.ok(topChipsBox && topChipsBox.y >= 0 && topChipsBox.y + topChipsBox.height < 680, JSON.stringify(topChipsBox));
+    assert.deepEqual(
+      await page.locator('.practice-layers .layer-chip').allTextContents(),
+      ['咒文', '拼音', '梵音', '释义'],
+    );
+
+    // Clicking top practice-layers chip syncs both reading layer-bar and focus-view subbar
+    await page.locator('.practice-layers [data-layer="showPinyin"]').click();
+    assert.equal(await page.locator('.practice-layers [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#focus-view [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'true');
+    assert.ok(await page.locator('#entry-1 ruby.ruby-char').count() > 10);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

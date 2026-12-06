@@ -2,7 +2,7 @@ import {
   defaults, settingInputs, normalizeLayers, toggleLayerState,
   alignSutraPinyin, orderedSelection, nextPosition, parseSaved,
   serializeBackup, applyBackup, GapTimer,
-} from './core.mjs?v=7';
+} from './core.mjs?v=8';
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -530,6 +530,7 @@ function workerRequest(type, onProgress) {
   });
 }
 
+let reloading = false;
 async function setupOffline() {
   if (!('serviceWorker' in navigator) || !('caches' in window)) {
     $('download').textContent = '此浏览器不支持离线保存';
@@ -537,7 +538,14 @@ async function setupOffline() {
     return;
   }
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js?v=7');
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || active || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+    const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    registration.update().catch(() => {});
     if (!registration.active) {
       const installing = registration.installing || registration.waiting;
       if (installing) await new Promise((resolve, reject) => {
@@ -549,7 +557,7 @@ async function setupOffline() {
         check();
       });
     }
-    worker = registration.active;
+    worker = registration.active || navigator.serviceWorker.controller;
     if (!worker) throw new Error('离线组件尚未就绪，请刷新后重试');
     const status = await workerRequest('status');
     $('download-progress').value = status.count;
@@ -576,7 +584,7 @@ $('download').addEventListener('click', async () => {
 });
 
 try {
-  const response = await fetch('./content.json?v=7');
+  const response = await fetch('./content.json?v=8');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const manifest = await response.json();
   entries = manifest.entries;

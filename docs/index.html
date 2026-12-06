@@ -11,8 +11,8 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=7">
-  <script type="module" src="./app.mjs?v=7"></script>
+  <link rel="stylesheet" href="./style.css?v=8">
+  <script type="module" src="./app.mjs?v=8"></script>
 </head>
 <body>
   <a class="skip" href="#reading">跳至经文</a>
@@ -31,6 +31,15 @@
       <aside class="practice" aria-label="练习设置">
         <div class="panel-heading"><span class="eyebrow">我的练习</span><span id="selection-total">已选 0 段</span></div>
         <h2>留一点时间，<br>给反复。</h2>
+        <div class="practice-layers" role="group" aria-label="练习面板显示层级">
+          <span class="layer-label">显示内容</span>
+          <div class="layer-chips">
+            <button type="button" class="layer-chip active" data-layer="showSutra" aria-pressed="true">咒文</button>
+            <button type="button" class="layer-chip" data-layer="showPinyin" aria-pressed="false">拼音</button>
+            <button type="button" class="layer-chip" data-layer="showFanyin" aria-pressed="false">梵音</button>
+            <button type="button" class="layer-chip" data-layer="showMeaning" aria-pressed="false">释义</button>
+          </div>
+        </div>
         <label for="mode">播放方式</label>
         <select id="mode"><option value="once">按顺序播放一遍</option><option value="loop">循环所选段落</option><option value="each">每段重复 N 遍后前进</option></select>
         <div class="two-fields">

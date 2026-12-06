@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'lengyan-shell-v7';
+const SHELL_CACHE = 'lengyan-shell-v8';
 const AUDIO_CACHE = 'lengyan-audio-v5';
 const ROOT = new URL('./', self.location.href);
-const SHELL = ['./', 'index.html', 'style.css?v=7', 'app.mjs?v=7', 'core.mjs?v=7', 'content.json?v=7',
+const SHELL = ['./', 'index.html', 'style.css?v=8', 'app.mjs?v=8', 'core.mjs?v=8', 'content.json?v=8',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
 const audioURLs = () => Array.from({ length: 141 }, (_, index) => new URL(`audio/${String(index + 1).padStart(3, '0')}.m4a`, ROOT).href);
 
@@ -26,16 +26,27 @@ async function migrateAudio() {
   }
 }
 self.addEventListener('install', event => {
-  event.waitUntil(Promise.all([
-    caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })))),
-    migrateAudio(),
-  ]));
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    await cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })));
+    await migrateAudio();
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith('lengyan-shell-') && name !== SHELL_CACHE).map(name => caches.delete(name)));
+    const oldShells = names.filter(name => name.startsWith('lengyan-shell-') && name !== SHELL_CACHE);
+    const hadOldShell = oldShells.length > 0;
+    await Promise.all(oldShells.map(name => caches.delete(name)));
     await self.clients.claim();
+    if (hadOldShell) {
+      setTimeout(() => {
+        self.clients.matchAll({ type: 'window' }).then(clients => {
+          for (const client of clients) client.navigate(client.url).catch(() => {});
+        });
+      }, 0);
+    }
   })());
 });
 
@@ -57,20 +68,40 @@ async function rangedResponse(response, range) {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
+  if (url.pathname === new URL('sw.js', ROOT).pathname) return;
+  const isAudio = url.pathname.startsWith(new URL('audio/', ROOT).pathname);
+  if (isAudio) {
+    event.respondWith((async () => {
+      const cache = await caches.open(AUDIO_CACHE);
+      const cached = await cache.match(event.request.url);
+      if (cached) {
+        const range = event.request.headers.get('Range');
+        return range ? rangedResponse(cached, range) : cached;
+      }
+      try { return await fetch(event.request); }
+      catch {
+        return new Response('离线资料不可用，请联网后完成下载。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      }
+    })());
+    return;
+  }
   event.respondWith((async () => {
-    const isAudio = url.pathname.startsWith(new URL('audio/', ROOT).pathname);
-    const cache = await caches.open(isAudio ? AUDIO_CACHE : SHELL_CACHE);
-    const cached = await cache.match(event.request.url) || (!isAudio ? await cache.match(url.href, { ignoreSearch: true }) : null);
-    if (cached) {
-      const range = event.request.headers.get('Range');
-      return isAudio && range ? rangedResponse(cached, range) : cached;
-    }
-    try { return await fetch(event.request); }
-    catch (error) {
+    const cache = await caches.open(SHELL_CACHE);
+    try {
+      const response = await fetch(event.request);
+      if (response && response.status === 200) {
+        await cache.put(event.request.url, response.clone());
+      }
+      return response;
+    } catch {
+      const exact = await cache.match(event.request.url);
+      if (exact) return exact;
       if (event.request.mode === 'navigate') {
-        const fallback = await cache.match(new URL('index.html', ROOT).href);
+        const fallback = await cache.match(new URL('./', ROOT).href) || await cache.match(new URL('index.html', ROOT).href);
         if (fallback) return fallback;
       }
+      const byPath = await cache.match(url.href, { ignoreSearch: true });
+      if (byPath) return byPath;
       return new Response('离线资料不可用，请联网后完成下载。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
   })());
