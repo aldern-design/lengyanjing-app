@@ -1,4 +1,8 @@
-import { defaults, orderedSelection, nextPosition, parseSaved, GapTimer } from './core.mjs';
+import {
+  defaults, settingInputs, normalizeLayers, toggleLayerState,
+  alignSutraPinyin, orderedSelection, nextPosition, parseSaved,
+  serializeBackup, applyBackup, GapTimer,
+} from './core.mjs?v=7';
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -34,15 +38,119 @@ function syncSelection() {
   }
 }
 
+function syncLayerChips() {
+  for (const chip of document.querySelectorAll('.layer-chip')) {
+    const on = Boolean(settings[chip.dataset.layer]);
+    chip.classList.toggle('active', on);
+    chip.setAttribute('aria-pressed', String(on));
+  }
+}
+
+function nowSummary(entry) {
+  if (!entry) return '选几句，开始今天的练习';
+  if (settings.showSutra) return entry.text;
+  if (settings.showPinyin) return entry.pinyin.replace(/\s{2,}/g, ' · ');
+  if (settings.showFanyin) return entry.fanyin;
+  return entry.meaning;
+}
+
+function buildEntryContent(entry) {
+  const wrap = document.createElement('div');
+  wrap.className = 'entry-layers';
+  if (settings.showSutra && settings.showPinyin) {
+    const p = document.createElement('p');
+    p.className = 'entry-text entry-ruby';
+    const groups = alignSutraPinyin(entry.text, entry.pinyin);
+    groups.forEach((tokens, gIdx) => {
+      if (gIdx > 0) p.append(' ');
+      const phrase = document.createElement('span');
+      phrase.className = 'ruby-phrase';
+      for (const token of tokens) {
+        if (token.punct) {
+          const punct = document.createElement('span');
+          punct.className = 'ruby-punct';
+          punct.textContent = token.char;
+          phrase.append(punct);
+        } else {
+          const ruby = document.createElement('ruby');
+          ruby.className = 'ruby-char';
+          ruby.append(token.char);
+          const rt = document.createElement('rt');
+          rt.textContent = token.py;
+          ruby.append(rt);
+          phrase.append(ruby);
+        }
+      }
+      p.append(phrase);
+    });
+    wrap.append(p);
+  } else if (settings.showSutra) {
+    const p = document.createElement('p');
+    p.className = 'entry-text';
+    p.textContent = entry.text;
+    wrap.append(p);
+  } else if (settings.showPinyin) {
+    const p = document.createElement('p');
+    p.className = 'entry-text entry-pinyin-only';
+    p.textContent = entry.pinyin.replace(/\s{2,}/g, ' · ');
+    wrap.append(p);
+  }
+  if (settings.showFanyin && entry.fanyin) {
+    const fanyin = document.createElement('p');
+    fanyin.className = 'entry-fanyin';
+    const tag = document.createElement('span');
+    tag.className = 'layer-tag';
+    tag.textContent = '梵音';
+    fanyin.append(tag, entry.fanyin);
+    wrap.append(fanyin);
+  }
+  if (settings.showMeaning && entry.meaning) {
+    const meaning = document.createElement('p');
+    meaning.className = 'entry-meaning';
+    const tag = document.createElement('span');
+    tag.className = 'layer-tag';
+    tag.textContent = '释义';
+    meaning.append(tag, entry.meaning);
+    wrap.append(meaning);
+  }
+  return wrap;
+}
+
+function refreshDisplayedLayers() {
+  syncLayerChips();
+  for (const row of document.querySelectorAll('.entry')) {
+    const entry = entries.find(item => item.order === Number(row.dataset.id));
+    const body = row.querySelector('.entry-body');
+    if (entry && body) {
+      const oldLayers = body.querySelector('.entry-layers');
+      const nextLayers = buildEntryContent(entry);
+      if (oldLayers) oldLayers.replaceWith(nextLayers);
+      else body.append(nextLayers);
+    }
+  }
+  for (const card of document.querySelectorAll('.focus-entry')) {
+    const entry = entries.find(item => item.order === Number(card.dataset.id));
+    if (entry) {
+      const oldLayers = card.querySelector('.entry-layers');
+      const nextLayers = buildEntryContent(entry);
+      if (oldLayers) oldLayers.replaceWith(nextLayers);
+      else card.append(nextLayers);
+    }
+  }
+  if (started && current()) $('now-text').textContent = nowSummary(current());
+}
+
 function applySettings() {
-  for (const name of Object.keys(defaults)) $(name).value = settings[name];
+  for (const name of settingInputs) $(name).value = settings[name];
   $('count').disabled = settings.mode !== 'each';
   $('speed-value').value = `${settings.speed}×`;
   $('font-value').value = settings.font;
+  $('focus-font').value = settings.font;
   document.documentElement.style.setProperty('--font', `${settings.font}px`);
   audio.playbackRate = settings.speed;
   audio.preservesPitch = true;
   if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+  syncLayerChips();
 }
 
 function visibleEntries() {
@@ -70,11 +178,11 @@ function renderEntries() {
     row.className = 'entry';
     row.id = `entry-${entry.order}`;
     row.dataset.id = entry.order;
-    row.innerHTML = `<label class="entry-check"><input type="checkbox"></label><div><div class="entry-meta"><span class="entry-no"></span><span class="location"></span></div><p class="entry-text"></p></div><button class="entry-play" aria-label="播放此段">▷</button>`;
+    row.innerHTML = `<label class="entry-check"><input type="checkbox"></label><div class="entry-body"><div class="entry-meta"><span class="entry-no"></span><span class="location"></span></div></div><button class="entry-play" aria-label="播放此段">▷</button>`;
     row.querySelector('input').setAttribute('aria-label', `选择第 ${entry.order} 段，左侧编号 ${entry.left_number}`);
     row.querySelector('.entry-no').textContent = String(entry.order).padStart(3, '0');
     row.querySelector('.location').textContent = `左侧 ${entry.left_number} · ${entry.duration_seconds.toFixed(1)} 秒`;
-    row.querySelector('.entry-text').textContent = entry.text;
+    row.querySelector('.entry-body').append(buildEntryContent(entry));
     row.querySelector('input').addEventListener('change', event => {
       stop();
       event.target.checked ? selected.add(entry.order) : selected.delete(entry.order);
@@ -138,10 +246,7 @@ function enterFocus() {
     article.dataset.id = id;
     const label = document.createElement('h3');
     label.textContent = `${entry.section} · 第 ${entry.printed_page} 页 · ${entry.block} 区 · 左侧 ${entry.left_number}`;
-    const paragraph = document.createElement('p');
-    paragraph.className = 'entry-text';
-    paragraph.textContent = entry.text;
-    article.append(label, paragraph);
+    article.append(label, buildEntryContent(entry));
     fragment.append(article);
   }
   $('focus-scroll').replaceChildren(fragment);
@@ -200,7 +305,7 @@ function loadPosition(next) {
   audio.src = new URL(entry.audio_file, import.meta.url).href;
   audio.playbackRate = settings.speed;
   $('player-label').textContent = `${entry.section} · 第 ${entry.printed_page} 页 · ${entry.block} 区 · 左侧 ${entry.left_number}`;
-  $('now-text').textContent = entry.text;
+  $('now-text').textContent = nowSummary(entry);
   $('duration').textContent = time(entry.duration_seconds);
   $('progress').value = 0;
   $('elapsed').textContent = '0:00';
@@ -278,7 +383,7 @@ audio.addEventListener('error', () => {
   notify('音频载入失败。请检查网络；离线使用前需完成全部音频下载。恢复连接后可点继续重试。');
 });
 
-for (const name of Object.keys(defaults)) {
+for (const name of settingInputs) {
   $(name).addEventListener('input', () => {
     const value = name === 'mode' ? $(name).value : Number($(name).value);
     try {
@@ -289,6 +394,18 @@ for (const name of Object.keys(defaults)) {
     }
     if (['mode', 'count', 'gap'].includes(name)) stop('设置已更改，点播放开始新练习');
     applySettings();
+    persist();
+  });
+}
+for (const chip of document.querySelectorAll('.layer-chip')) {
+  chip.addEventListener('click', () => {
+    const result = toggleLayerState(settings, chip.dataset.layer);
+    if (result.blocked) {
+      notify('至少保留一项显示内容');
+      return;
+    }
+    settings = { ...settings, ...result.layers };
+    refreshDisplayedLayers();
     persist();
   });
 }
@@ -321,7 +438,7 @@ $('save-set').addEventListener('click', () => {
   const name = $('set-name').value.trim();
   if (!name || !selected.size) return notify('请填写练习集名称，并至少选择一段。');
   if (sets.length >= 50) return notify('最多保存 50 个练习集，请先删除不再使用的练习集。');
-  sets.push({ name, ids: orderedSelection([...selected], order) });
+  sets.push({ name, ids: orderedSelection([...selected], order), ...normalizeLayers(settings) });
   persist();
   paintSets();
   $('set-name').value = '';
@@ -332,6 +449,9 @@ $('load-set').addEventListener('click', () => {
   if (!set) return notify('请先选择练习集。');
   stop();
   selected = new Set(set.ids);
+  settings = { ...settings, ...normalizeLayers(set) };
+  applySettings();
+  refreshDisplayedLayers();
   syncSelection();
   persist();
   notify(`已载入「${set.name}」，共 ${selected.size} 段。`);
@@ -343,6 +463,49 @@ $('delete-set').addEventListener('click', () => {
   persist();
   paintSets();
   notify('练习集已删除。');
+});
+$('export-backup').addEventListener('click', () => {
+  if (!entries.length) return notify('资料尚未载入，暂无法导出。');
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+  const payload = serializeBackup({ settings, selected: [...selected], sets }, entries, now.toISOString());
+  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `lengyan-backup-${stamp}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notify(`已导出备份 lengyan-backup-${stamp}.json。`);
+});
+$('import-backup').addEventListener('click', () => {
+  $('import-file').value = '';
+  $('import-file').click();
+});
+$('import-file').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const raw = await file.text();
+    const importMode = $('import-mode').value;
+    const next = applyBackup(raw, { settings, selected: [...selected], sets }, entries, importMode);
+    stop();
+    settings = next.settings;
+    selected = new Set(next.selected);
+    sets = next.sets;
+    applySettings();
+    paintSets();
+    refreshDisplayedLayers();
+    syncSelection();
+    persist();
+    notify(importMode === 'replace'
+      ? `已完全覆盖导入备份：已选 ${selected.size} 段，练习集 ${sets.length} 个。`
+      : `已合并导入备份：当前已选 ${selected.size} 段，练习集共 ${sets.length} 个。`);
+  } catch (error) {
+    notify(`导入备份失败：${error.message}`);
+  }
 });
 if ('mediaSession' in navigator) {
   for (const [action, handler] of Object.entries({ play: resume, pause, stop: () => stop(), previoustrack: () => skip(-1), nexttrack: () => skip(1) })) {
@@ -374,7 +537,7 @@ async function setupOffline() {
     return;
   }
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js');
+    const registration = await navigator.serviceWorker.register('./sw.js?v=7');
     if (!registration.active) {
       const installing = registration.installing || registration.waiting;
       if (installing) await new Promise((resolve, reject) => {
@@ -413,7 +576,7 @@ $('download').addEventListener('click', async () => {
 });
 
 try {
-  const response = await fetch('./content.json');
+  const response = await fetch('./content.json?v=7');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const manifest = await response.json();
   entries = manifest.entries;

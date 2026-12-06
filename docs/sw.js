@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'lengyan-shell-v6';
+const SHELL_CACHE = 'lengyan-shell-v7';
 const AUDIO_CACHE = 'lengyan-audio-v5';
 const ROOT = new URL('./', self.location.href);
-const SHELL = ['./', 'index.html', 'style.css', 'app.mjs', 'core.mjs', 'content.json',
+const SHELL = ['./', 'index.html', 'style.css?v=7', 'app.mjs?v=7', 'core.mjs?v=7', 'content.json?v=7',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
 const audioURLs = () => Array.from({ length: 141 }, (_, index) => new URL(`audio/${String(index + 1).padStart(3, '0')}.m4a`, ROOT).href);
 
@@ -60,7 +60,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const isAudio = url.pathname.startsWith(new URL('audio/', ROOT).pathname);
     const cache = await caches.open(isAudio ? AUDIO_CACHE : SHELL_CACHE);
-    const cached = await cache.match(event.request.url);
+    const cached = await cache.match(event.request.url) || (!isAudio ? await cache.match(url.href, { ignoreSearch: true }) : null);
     if (cached) {
       const range = event.request.headers.get('Range');
       return isAudio && range ? rangedResponse(cached, range) : cached;

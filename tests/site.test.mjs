@@ -28,6 +28,25 @@ test('all 141 audio mappings match verified hashes and preserve review metadata'
   const text = manifest.entries.map(entry => entry.text).join('\n');
   for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
   assert.equal(manifest.entries.find(entry => entry.chunk_id === 'S2-P09-A-N04').text, '虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰');
+  for (const entry of manifest.entries) {
+    assert.ok(typeof entry.pinyin === 'string' && entry.pinyin.trim().length > 0, `missing pinyin ${entry.chunk_id}`);
+    assert.ok(typeof entry.fanyin === 'string' && entry.fanyin.trim().length > 0, `missing fanyin ${entry.chunk_id}`);
+    assert.ok(typeof entry.meaning === 'string' && entry.meaning.trim().length > 0, `missing meaning ${entry.chunk_id}`);
+    const tGroups = entry.text.split(' ');
+    const pGroups = entry.pinyin.split('  ');
+    assert.equal(pGroups.length, tGroups.length, `group mismatch ${entry.chunk_id}`);
+    for (let g = 0; g < tGroups.length; g++) {
+      const hzCount = (tGroups[g].match(/[\u4e00-\u9fff]/g) || []).length;
+      const pyCount = (pGroups[g].match(/[a-zü]+/g) || []).length;
+      assert.equal(pyCount, hzCount, `syllable mismatch ${entry.chunk_id} group ${g}`);
+    }
+  }
+  assert.match(manifest.entries[0].pinyin, /^na mo sa dan tuo  su qie duo ye  e la he di  san miao san pu tuo xie$/);
+  assert.match(manifest.entries[1].pinyin, /^\(na mo\) sa dan tuo  fo tuo ju zhi shai ni shan$/);
+  assert.match(manifest.entries[2].pinyin, /bo tuo bo di  sa duo pi bi/);
+  assert.match(manifest.entries[4].pinyin, /^na mo lu ji e luo han duo nan$/);
+  assert.match(manifest.entries.find(e => e.chunk_id === 'S2-P09-A-N04').pinyin, /^hu xin  du lu yong/);
+  assert.match(manifest.entries[140].pinyin, /suo po he$/);
 });
 
 test('user boundary adjustments transfer requested durations without altering outer coverage', () => {
@@ -78,12 +97,44 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('response', response => { if (response.status() === 404) errors.push(`404 ${response.url()}`); });
     await page.goto(address);
     await page.locator('.entry').last().waitFor();
     assert.equal(await page.locator('.entry').count(), 141);
     const reviewWarnings = /时界待复核|未人工试听|试听批准|复核状态|全文校勘/;
     assert.equal(await page.locator('.flag, #review-summary, #review-details').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText(), reviewWarnings);
+
+    // Default toggle state: only 咒文 ON
+    assert.equal(await page.locator('.layer-bar [data-layer="showSutra"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.layer-bar [data-layer="showFanyin"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.layer-bar [data-layer="showMeaning"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#entry-1 ruby.ruby-char').count(), 0);
+    assert.equal(await page.locator('#entry-1 .entry-fanyin').count(), 0);
+    assert.equal(await page.locator('#entry-1 .entry-meaning').count(), 0);
+
+    // Last-toggle guard prevents turning off 咒文 when it is the only active layer
+    await page.locator('.layer-bar [data-layer="showSutra"]').click();
+    assert.equal(await page.locator('.layer-bar [data-layer="showSutra"]').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('#notice').textContent(), /至少保留一项显示内容/);
+
+    // Toggle combinations in Browse view: 咒文+拼音 (ruby), 仅拼音, and all 4 layers ON
+    await page.locator('.layer-bar [data-layer="showPinyin"]').click();
+    assert.ok(await page.locator('#entry-1 ruby.ruby-char').count() > 10);
+    await page.locator('.layer-bar [data-layer="showSutra"]').click();
+    assert.equal(await page.locator('#entry-1 .entry-pinyin-only').count(), 1);
+    await page.locator('.layer-bar [data-layer="showSutra"]').click();
+    await page.locator('.layer-bar [data-layer="showFanyin"]').click();
+    await page.locator('.layer-bar [data-layer="showMeaning"]').click();
+    assert.equal(await page.locator('#entry-1 .entry-fanyin').count(), 1);
+    assert.equal(await page.locator('#entry-1 .entry-meaning').count(), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+
+    // Restore default 咒文-only before continuing standard playback/focus checks
+    await page.locator('.layer-bar [data-layer="showPinyin"]').click();
+    await page.locator('.layer-bar [data-layer="showFanyin"]').click();
+    await page.locator('.layer-bar [data-layer="showMeaning"]').click();
     await page.getByLabel('选择第 3 段，左侧编号 3', { exact: true }).check();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
     await page.getByLabel('保存当前所选', { exact: true }).fill('测试温习');
@@ -98,6 +149,14 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.getByRole('button', { name: '放大经文字号' }).click();
     assert.equal(await page.locator('#focus-font').textContent(), '30');
     const firstAudio = await page.locator('audio').getAttribute('src');
+    // Live toggling inside Focus Reading must not interrupt audio playback
+    await page.locator('#focus-view [data-layer="showPinyin"]').click();
+    await page.locator('#focus-view [data-layer="showMeaning"]').click();
+    assert.ok(await page.locator('.focus-entry.current ruby.ruby-char').count() > 10);
+    assert.equal(await page.locator('.focus-entry.current .entry-meaning').count(), 1);
+    assert.equal(await page.evaluate(() => document.getElementById('audio').paused), false);
+    await page.locator('#focus-view [data-layer="showPinyin"]').click();
+    await page.locator('#focus-view [data-layer="showMeaning"]').click();
     await page.setViewportSize({ width: 844, height: 390 });
     assert.equal(await page.locator('audio').getAttribute('src'), firstAudio);
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
@@ -124,6 +183,54 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.locator('.entry').last().waitFor();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
     assert.ok((await page.locator('#saved-sets').textContent()).includes('测试温习'));
+
+    // Legacy localStorage migration (without the 4 show* booleans) + JSON Export/Import round-trip
+    await page.evaluate(() => {
+      localStorage.setItem('lengyan-practice-v1', JSON.stringify({
+        settings: { mode: 'once', count: 3, gap: 1, speed: 0.95, font: 30 },
+        selected: [1, 3],
+        sets: [{ name: '测试温习', ids: [1, 3] }],
+      }));
+    });
+    await page.reload();
+    await page.locator('.entry').last().waitFor();
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.equal(await page.locator('.layer-bar [data-layer="showSutra"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'false');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#export-backup').click(),
+    ]);
+    assert.match(download.suggestedFilename(), /^lengyan-backup-\d{8}\.json$/);
+    const exportedText = await new Response(await download.createReadStream()).text();
+    const exportedJson = JSON.parse(exportedText);
+    assert.equal(exportedJson.schema, 'lengyan_backup_v1');
+    assert.deepEqual(exportedJson.selected, ['S1-P01-A-N01', 'S1-P01-A-N03']);
+
+    // Import in merge mode adds new set while keeping existing '测试温习'
+    const mergePayload = JSON.stringify({
+      schema: 'lengyan_backup_v1',
+      schemaVersion: 1,
+      exportedAt: '2026-04-19T00:00:00.000Z',
+      selected: ['S1-P01-A-N05'],
+      settings: { mode: 'once', repeat: 2, speed: 1, gap: 0, fontSize: 26, showSutra: true, showPinyin: true, showFanyin: false, showMeaning: true },
+      sets: { '导入晚课': { selected: ['S1-P01-A-N05'], showSutra: true, showPinyin: true, showFanyin: false, showMeaning: true } },
+    });
+    await page.locator('#import-mode').selectOption('merge');
+    await page.locator('#import-file').setInputFiles({ name: 'merge.json', mimeType: 'application/json', buffer: Buffer.from(mergePayload, 'utf8') });
+    await page.waitForFunction(() => document.getElementById('saved-sets').options.length === 3);
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+
+    // Import in replace mode replaces selected, settings, and sets, then restore original exported backup
+    await page.locator('#import-mode').selectOption('replace');
+    await page.locator('#import-file').setInputFiles({ name: 'replace.json', mimeType: 'application/json', buffer: Buffer.from(mergePayload, 'utf8') });
+    await page.waitForFunction(() => document.getElementById('selection-total').textContent === '已选 1 段');
+    assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.layer-bar [data-layer="showMeaning"]').getAttribute('aria-pressed'), 'true');
+
+    await page.locator('#import-file').setInputFiles({ name: 'restore.json', mimeType: 'application/json', buffer: Buffer.from(exportedText, 'utf8') });
+    await page.waitForFunction(() => document.getElementById('selection-total').textContent === '已选 2 段');
     await page.locator('#mode').selectOption('each');
     await page.locator('#count').fill('2');
     await page.locator('#count').press('Tab');
@@ -139,9 +246,15 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.waitForFunction(() => document.getElementById('play-status').textContent.includes('第 2 / 2 遍'));
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await page.getByRole('button', { name: '返回选段', exact: true }).click();
-    for (const viewport of [{ width: 320, height: 568 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+    for (const chip of ['showPinyin', 'showFanyin', 'showMeaning']) {
+      await page.locator(`.layer-bar [data-layer="${chip}"]`).click();
+    }
+    for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 320, height: 568 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(viewport);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, JSON.stringify(viewport));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `all-4-layers ${JSON.stringify(viewport)}`);
+    }
+    for (const chip of ['showPinyin', 'showFanyin', 'showMeaning']) {
+      await page.locator(`.layer-bar [data-layer="${chip}"]`).click();
     }
     await page.setViewportSize({ width: 320, height: 568 });
     const longest = manifest.entries.reduce((a, b) => a.text.length > b.text.length ? a : b);

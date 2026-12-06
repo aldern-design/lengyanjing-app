@@ -11,8 +11,8 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./style.css?v=7">
+  <script type="module" src="./app.mjs?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#reading">跳至经文</a>
@@ -48,10 +48,24 @@
         <label for="saved-sets">已存练习集</label>
         <select id="saved-sets"><option value="">选择练习集</option></select>
         <div class="set-actions"><button id="load-set" class="quiet">载入</button><button id="delete-set" class="quiet">删除所选练习集</button></div>
-        <p class="field-note">设置和练习集仅存于此浏览器，不会上传。</p>
+        <hr>
+        <label for="import-mode">备份与迁移</label>
+        <select id="import-mode" aria-label="导入备份方式"><option value="merge">导入：合并已存练习</option><option value="replace">导入：完全覆盖</option></select>
+        <div class="backup-actions"><button id="export-backup" type="button" class="quiet">导出备份</button><button id="import-backup" type="button" class="quiet">导入备份</button></div>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+        <p class="field-note">设置和练习集仅存于此浏览器，不会上传；可导出 JSON 跨设备或升级迁移。</p>
       </aside>
       <section id="reading" class="reading" aria-labelledby="reading-title" tabindex="-1">
         <div class="reading-heading"><div><p class="eyebrow">循序 · 不着急</p><h2 id="reading-title">经文与听诵</h2></div><span class="reading-count" id="visible-count">载入中</span></div>
+        <div class="layer-bar" role="group" aria-label="经文显示层级">
+          <span class="layer-label">显示内容</span>
+          <div class="layer-chips">
+            <button type="button" class="layer-chip active" data-layer="showSutra" aria-pressed="true">咒文</button>
+            <button type="button" class="layer-chip" data-layer="showPinyin" aria-pressed="false">拼音</button>
+            <button type="button" class="layer-chip" data-layer="showFanyin" aria-pressed="false">梵音</button>
+            <button type="button" class="layer-chip" data-layer="showMeaning" aria-pressed="false">释义</button>
+          </div>
+        </div>
         <div class="filters">
           <label>会<select id="section"><option value="">全部五会</option></select></label>
           <label>原稿页<select id="page"><option value="">全部页</option></select></label>
@@ -67,7 +81,15 @@
   </main>
   <section id="focus-view" class="focus-view" aria-labelledby="focus-title" hidden>
     <header class="focus-toolbar"><h2 id="focus-title">专注听诵</h2><div><button id="font-less" aria-label="缩小经文字号">字 −</button><output id="focus-font" aria-label="经文字号">28</output><button id="font-more" aria-label="放大经文字号">字 ＋</button><button id="focus-exit">返回选段</button></div></header>
-    <p id="focus-notice" class="focus-notice" role="status" aria-live="polite">跟随当前段落自动滚动；横竖屏切换不影响播放。</p>
+    <div class="focus-subbar">
+      <div class="layer-chips" role="group" aria-label="专注阅读显示层级">
+        <button type="button" class="layer-chip active" data-layer="showSutra" aria-pressed="true">咒文</button>
+        <button type="button" class="layer-chip" data-layer="showPinyin" aria-pressed="false">拼音</button>
+        <button type="button" class="layer-chip" data-layer="showFanyin" aria-pressed="false">梵音</button>
+        <button type="button" class="layer-chip" data-layer="showMeaning" aria-pressed="false">释义</button>
+      </div>
+      <p id="focus-notice" class="focus-notice" role="status" aria-live="polite">跟随当前段落自动滚动；横竖屏切换不影响播放。</p>
+    </div>
     <div id="focus-scroll" class="focus-scroll" tabindex="0" aria-label="自动跟随的所选经文"></div>
   </section>
   <section class="player" aria-label="听诵播放器">
