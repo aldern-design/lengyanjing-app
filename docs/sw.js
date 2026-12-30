@@ -1,24 +1,33 @@
-const SHELL_CACHE = 'lengyan-shell-v8';
-const AUDIO_CACHE = 'lengyan-audio-v5';
+const SHELL_CACHE = 'lengyan-shell-v9';
+const AUDIO_CACHE = 'lengyan-audio-v6';
 const ROOT = new URL('./', self.location.href);
-const SHELL = ['./', 'index.html', 'style.css?v=8', 'app.mjs?v=8', 'core.mjs?v=8', 'content.json?v=8',
+const SHELL = ['./', 'index.html', 'style.css?v=9', 'app.mjs?v=9', 'core.mjs?v=9', 'content.json?v=9',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
-const audioURLs = () => Array.from({ length: 141 }, (_, index) => new URL(`audio/${String(index + 1).padStart(3, '0')}.m4a`, ROOT).href);
+const PRELUDE_AUDIO = ['pre-01.m4a', 'pre-02.m4a', 'pre-03.m4a', 'pre-04.m4a'];
+const audioURLs = () => [
+  ...PRELUDE_AUDIO.map(name => new URL(`audio/${name}`, ROOT).href),
+  ...Array.from({ length: 141 }, (_, index) => new URL(`audio/${String(index + 1).padStart(3, '0')}.m4a`, ROOT).href),
+];
 
 async function migrateAudio() {
   const names = await caches.keys();
-  const previous = ['lengyan-audio-v4', 'lengyan-audio-v3', 'lengyan-audio-v2', 'lengyan-audio-v1'].find(name => names.includes(name));
+  const previous = ['lengyan-audio-v5', 'lengyan-audio-v4', 'lengyan-audio-v3', 'lengyan-audio-v2', 'lengyan-audio-v1'].find(name => names.includes(name));
   if (!previous) return;
   const old = await caches.open(previous);
+  const oldKeys = await old.keys();
+  if (!oldKeys.length) return;
+  const hadFullMantra = oldKeys.length >= 141;
   const cache = await caches.open(AUDIO_CACHE);
+  const changed = previous === 'lengyan-audio-v5' ? [] :
+    ['lengyan-audio-v4', 'lengyan-audio-v3'].includes(previous) ? ['140.m4a', '141.m4a'] :
+    previous === 'lengyan-audio-v2' ? ['028.m4a', '029.m4a', '140.m4a', '141.m4a'] :
+    ['028.m4a', '029.m4a', '052.m4a', '053.m4a', '070.m4a', '071.m4a', '100.m4a', '101.m4a', '140.m4a', '141.m4a'];
   for (const url of audioURLs()) {
     if (await cache.match(url)) continue;
+    const isPreludeClip = PRELUDE_AUDIO.some(name => url.endsWith(`/${name}`));
     const saved = await old.match(url);
-    if (!saved) continue;
-    const changed = ['lengyan-audio-v4', 'lengyan-audio-v3'].includes(previous) ? ['140.m4a', '141.m4a'] :
-      previous === 'lengyan-audio-v2' ? ['028.m4a', '029.m4a', '140.m4a', '141.m4a'] :
-      ['028.m4a', '029.m4a', '052.m4a', '053.m4a', '070.m4a', '071.m4a', '100.m4a', '101.m4a', '140.m4a', '141.m4a'];
-    if (changed.some(name => url.endsWith(`/${name}`))) {
+    if (!saved && !(isPreludeClip && hadFullMantra)) continue;
+    if ((isPreludeClip && !saved) || changed.some(name => url.endsWith(`/${name}`))) {
       const response = await fetch(url, { cache: 'reload' });
       if (!response.ok || response.status === 206) throw new Error(`更新音频失败：HTTP ${response.status}`);
       await cache.put(url, response);

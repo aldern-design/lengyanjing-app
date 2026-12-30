@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#263e35">
-  <meta name="description" content="楞严咒分段听诵与记忆练习。141段音频，自选段落，循序温习，支持离线保存。">
+  <meta name="description" content="楞严咒分段听诵与记忆练习。含开经前言4段与五会正咒141段（共145段音频），自选段落，循序温习，支持离线保存。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="楞严咒记忆">
   <title>楞严咒记忆 · 一句一句，安心温习</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=8">
-  <script type="module" src="./app.mjs?v=8"></script>
+  <link rel="stylesheet" href="./style.css?v=9">
+  <script type="module" src="./app.mjs?v=9"></script>
 </head>
 <body>
   <a class="skip" href="#reading">跳至经文</a>
@@ -23,7 +23,7 @@
   <main>
     <section class="intro" aria-labelledby="title">
       <div><p class="eyebrow">每日一习 / 心有所住</p><h1 id="title">一句一句，<br><em>安心温习。</em></h1><p class="intro-copy">不求一次记住。选几句，听一遍，再跟着念一遍。</p></div>
-      <div class="intro-aside"><span class="edition">五会全本</span><strong>141<span> 段</span></strong><p>依原稿页序 · 分段听诵</p></div>
+      <div class="intro-aside"><span class="edition">前言 · 五会全本</span><strong>145<span> 段</span></strong><p>前言 4 段 · 正咒 141 段</p></div>
     </section>
     <p class="browser-note">手机锁屏或切到后台，浏览器可能暂停或中断连续播放。练习时建议保持本页在前台。</p>
     <div id="notice" role="status" aria-live="polite"></div>
@@ -76,7 +76,7 @@
           </div>
         </div>
         <div class="filters">
-          <label>会<select id="section"><option value="">全部五会</option></select></label>
+          <label>会 / 章节<select id="section"><option value="">全部（前言＋五会）</option></select></label>
           <label>原稿页<select id="page"><option value="">全部页</option></select></label>
           <label>区块<select id="block"><option value="">全部</option></select></label>
           <label>左侧编号<select id="number"><option value="">全部</option></select></label>
@@ -109,10 +109,10 @@
   <audio id="audio" preload="metadata" playsinline></audio>
   <dialog id="help" aria-labelledby="help-title">
     <div class="dialog-top"><h2 id="help-title">把练习，留在身边。</h2><button id="help-close" aria-label="关闭说明">✕</button></div>
-    <h3>离线保存</h3><p>主动下载全部 141 段音频（约 9.3 MB）后，可在离线时使用。请先等下载完成。浏览器可能回收储存空间；清理浏览器数据也会移除音频及练习集。</p>
+    <h3>离线保存</h3><p>主动下载全部 145 段音频（前言 4 段＋五会正咒 141 段，约 13.0 MB）后，可在离线时使用。请先等下载完成。浏览器可能回收储存空间；清理浏览器数据也会移除音频及练习集。</p>
     <button id="download" class="primary" disabled>准备离线功能……</button>
     <p id="offline-status" role="status" aria-live="polite">正在检查浏览器支持。</p>
-    <progress id="download-progress" max="141" value="0" aria-label="离线音频下载进度"></progress>
+    <progress id="download-progress" max="145" value="0" aria-label="离线音频下载进度"></progress>
     <h3>添加到主屏幕</h3><p>iPhone / iPad：Safari「分享」→「添加到主屏幕」。Android：浏览器菜单 →「安装应用」或「添加到主屏幕」。名称依浏览器版本而异。</p>
     <h3>前台练习，更稳妥</h3><p>使用单一音频播放器，并在支持时接入系统媒体控制。网页仍受浏览器限制，无法保证 iPhone 锁屏、后台循环或段间等待可靠运行；尚未经过真实 iPhone 验证。</p>
   </dialog>

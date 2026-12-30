@@ -2,7 +2,26 @@ import {
   defaults, settingInputs, normalizeLayers, toggleLayerState,
   alignSutraPinyin, orderedSelection, nextPosition, parseSaved,
   serializeBackup, applyBackup, GapTimer,
-} from './core.mjs?v=8';
+} from './core.mjs?v=9';
+
+const TOTAL_ENTRIES = 145;
+const isPrelude = entry => entry.section === '前言';
+const groupHeading = entry => isPrelude(entry)
+  ? '前言 · 开经仪轨与放光宣咒经文'
+  : `${entry.section} · 原稿第 ${entry.printed_page} 页 · ${entry.block} 区`;
+const badgeCode = entry => isPrelude(entry) ? `前${entry.left_number}` : String(entry.order).padStart(3, '0');
+const entryLocation = entry => isPrelude(entry)
+  ? `${entry.title} · ${entry.duration_seconds.toFixed(1)} 秒`
+  : `左侧 ${entry.left_number} · ${entry.duration_seconds.toFixed(1)} 秒`;
+const entryAriaLabel = entry => isPrelude(entry)
+  ? `选择前言第 ${entry.left_number} 段：${entry.title}`
+  : `选择第 ${entry.order} 段，左侧编号 ${entry.left_number}`;
+const entryFullLabel = entry => isPrelude(entry)
+  ? `前言 · 第 ${entry.left_number} 段 · ${entry.title}`
+  : `${entry.section} · 第 ${entry.printed_page} 页 · ${entry.block} 区 · 左侧 ${entry.left_number}`;
+const entryAlbumLabel = entry => isPrelude(entry)
+  ? `前言 · ${entry.title}`
+  : `${entry.section} · 第 ${entry.printed_page} 页`;
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -162,11 +181,11 @@ function visibleEntries() {
 
 function renderEntries() {
   const visible = visibleEntries();
-  $('visible-count').textContent = `${visible.length} / 141 段`;
+  $('visible-count').textContent = `${visible.length} / ${entries.length} 段`;
   const fragment = document.createDocumentFragment();
   let pageKey = '';
   for (const entry of visible) {
-    const group = `${entry.section} · 原稿第 ${entry.printed_page} 页 · ${entry.block} 区`;
+    const group = groupHeading(entry);
     if (group !== pageKey) {
       const heading = document.createElement('h3');
       heading.className = 'page-title';
@@ -175,13 +194,13 @@ function renderEntries() {
       pageKey = group;
     }
     const row = document.createElement('article');
-    row.className = 'entry';
+    row.className = isPrelude(entry) ? 'entry entry-prelude' : 'entry';
     row.id = `entry-${entry.order}`;
     row.dataset.id = entry.order;
     row.innerHTML = `<label class="entry-check"><input type="checkbox"></label><div class="entry-body"><div class="entry-meta"><span class="entry-no"></span><span class="location"></span></div></div><button class="entry-play" aria-label="播放此段">▷</button>`;
-    row.querySelector('input').setAttribute('aria-label', `选择第 ${entry.order} 段，左侧编号 ${entry.left_number}`);
-    row.querySelector('.entry-no').textContent = String(entry.order).padStart(3, '0');
-    row.querySelector('.location').textContent = `左侧 ${entry.left_number} · ${entry.duration_seconds.toFixed(1)} 秒`;
+    row.querySelector('input').setAttribute('aria-label', entryAriaLabel(entry));
+    row.querySelector('.entry-no').textContent = badgeCode(entry);
+    row.querySelector('.location').textContent = entryLocation(entry);
     row.querySelector('.entry-body').append(buildEntryContent(entry));
     row.querySelector('input').addEventListener('change', event => {
       stop();
@@ -245,7 +264,7 @@ function enterFocus() {
     article.className = 'focus-entry';
     article.dataset.id = id;
     const label = document.createElement('h3');
-    label.textContent = `${entry.section} · 第 ${entry.printed_page} 页 · ${entry.block} 区 · 左侧 ${entry.left_number}`;
+    label.textContent = entryFullLabel(entry);
     article.append(label, buildEntryContent(entry));
     fragment.append(article);
   }
@@ -304,13 +323,13 @@ function loadPosition(next) {
   const entry = current();
   audio.src = new URL(entry.audio_file, import.meta.url).href;
   audio.playbackRate = settings.speed;
-  $('player-label').textContent = `${entry.section} · 第 ${entry.printed_page} 页 · ${entry.block} 区 · 左侧 ${entry.left_number}`;
+  $('player-label').textContent = entryFullLabel(entry);
   $('now-text').textContent = nowSummary(entry);
   $('duration').textContent = time(entry.duration_seconds);
   $('progress').value = 0;
   $('elapsed').textContent = '0:00';
   if ('mediaSession' in navigator && 'MediaMetadata' in window) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: entry.text, artist: '楞严咒记忆', album: `${entry.section} · 第 ${entry.printed_page} 页` });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: entry.text, artist: '楞严咒记忆', album: entryAlbumLabel(entry) });
   }
   highlight();
   if (active) void playAudio();
@@ -560,8 +579,9 @@ async function setupOffline() {
     worker = registration.active || navigator.serviceWorker.controller;
     if (!worker) throw new Error('离线组件尚未就绪，请刷新后重试');
     const status = await workerRequest('status');
+    $('download-progress').max = TOTAL_ENTRIES;
     $('download-progress').value = status.count;
-    $('offline-status').textContent = `已缓存 ${status.count} / 141 段${status.count === 141 ? '，离线准备完成。' : '，请下载后再离线使用。'}`;
+    $('offline-status').textContent = `已缓存 ${status.count} / ${TOTAL_ENTRIES} 段${status.count === TOTAL_ENTRIES ? '，离线准备完成。' : '，请下载后再离线使用。'}`;
     $('download').disabled = false;
     $('download').textContent = '下载 / 检查全部离线音频';
   } catch (error) {
@@ -575,20 +595,20 @@ $('download').addEventListener('click', async () => {
   try {
     const result = await workerRequest('download', data => {
       $('download-progress').value = data.count;
-      $('offline-status').textContent = `正在缓存 ${data.count} / 141 段……`;
+      $('offline-status').textContent = `正在缓存 ${data.count} / ${TOTAL_ENTRIES} 段……`;
     });
-    $('offline-status').textContent = `已缓存 ${result.count} / 141 段，离线准备完成。浏览器仍可能回收储存空间。`;
+    $('offline-status').textContent = `已缓存 ${result.count} / ${TOTAL_ENTRIES} 段，离线准备完成。浏览器仍可能回收储存空间。`;
   } catch (error) {
     $('offline-status').textContent = `下载未完成：${error.message}。请检查网络及剩余空间后重试，已下载段落会保留。`;
   } finally { $('download').disabled = false; }
 });
 
 try {
-  const response = await fetch('./content.json?v=8');
+  const response = await fetch('./content.json?v=9');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const manifest = await response.json();
   entries = manifest.entries;
-  if (entries.length !== 141) throw new Error('资料段数不符');
+  if (entries.length !== TOTAL_ENTRIES) throw new Error('资料段数不符');
   order = entries.map(entry => entry.order);
   selected = new Set([order[0]]);
   try {
@@ -603,7 +623,12 @@ try {
     notify(`读取已存练习失败：${error.message}。已使用初始设置；原有储存不会在本次载入时被覆盖。`);
   }
   for (const [id, field] of [['section', 'section'], ['page', 'printed_page'], ['block', 'block'], ['number', 'left_number']]) {
-    for (const value of [...new Set(entries.map(entry => entry[field]))]) $(id).add(new Option(String(value), String(value)));
+    for (const value of [...new Set(entries.map(entry => entry[field]))]) {
+      const label = (field === 'printed_page' && value === 0) || (field === 'block' && value === 'P')
+        ? '前言'
+        : String(value);
+      $(id).add(new Option(label, String(value)));
+    }
   }
   applySettings();
   paintSets();

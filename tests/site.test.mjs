@@ -8,13 +8,29 @@ import { chromium } from 'playwright';
 const root = new URL('../docs/', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('content.json', root)));
 
-test('all 141 audio mappings match verified hashes and preserve review metadata', async () => {
+test('all 145 audio mappings (4 prelude + 141 mantra) match verified hashes and preserve review metadata', async () => {
   const hashes = JSON.parse(await readFile(new URL('audio-hashes.json', root)));
-  assert.equal(manifest.entries.length, 141);
-  assert.equal(Object.keys(hashes).length, 141);
-  assert.equal(manifest.entries.filter(entry => entry.timing_review_flags.length).length, 18);
+  assert.equal(manifest.entries.length, 145);
+  assert.equal(manifest.prelude_entry_count, 4);
+  assert.equal(manifest.mantra_entry_count, 141);
+  assert.equal(Object.keys(hashes).length, 145);
+  const prelude = manifest.entries.slice(0, 4);
+  const mantra = manifest.entries.slice(4);
+  assert.deepEqual(prelude.map(e => e.order), [1001, 1002, 1003, 1004]);
+  assert.deepEqual(prelude.map(e => e.chunk_id), ['S0-P00-A-N01', 'S0-P00-A-N02', 'S0-P00-A-N03', 'S0-P00-A-N04']);
+  assert.deepEqual(prelude.map(e => e.audio_file), ['audio/pre-01.m4a', 'audio/pre-02.m4a', 'audio/pre-03.m4a', 'audio/pre-04.m4a']);
+  assert.ok(prelude.every(e => e.section === '前言' && e.listening_review_status === 'user_supplied_clip'));
+  assert.match(prelude[0].text, /^南无楞严会上佛菩萨\(三称\) 妙湛总持不动尊.*誓不于此取泥洹.*烁迦罗心无动转$/);
+  assert.match(prelude[1].text, /^南无常住十方佛.*南无金刚藏菩萨$/);
+  assert.match(prelude[2].text, /^尔时世尊.*十恒河沙$/);
+  assert.match(prelude[3].text, /^金刚密迹.*宣说神咒$/);
+  for (const entry of prelude) {
+    assert.equal(createHash('sha256').update(await readFile(new URL(entry.audio_file, root))).digest('hex'), hashes[entry.audio_file]);
+  }
+
+  assert.equal(mantra.filter(entry => entry.timing_review_flags.length).length, 18);
   assert.equal(manifest.text_review.resolved_chunk_ids.length, 13);
-  for (const [i, entry] of manifest.entries.entries()) {
+  for (const [i, entry] of mantra.entries()) {
     assert.equal(entry.order, i + 1);
     assert.equal(entry.listening_review_status, entry.order >= 140 ? 'user_listening_approved' : 'not_human_reviewed');
     if (entry.order >= 140) {
@@ -25,9 +41,9 @@ test('all 141 audio mappings match verified hashes and preserve review metadata'
     assert.ok(!entry.text.includes('？'));
     assert.equal(createHash('sha256').update(await readFile(new URL(entry.audio_file, root))).digest('hex'), hashes[entry.audio_file]);
   }
-  const text = manifest.entries.map(entry => entry.text).join('\n');
+  const text = mantra.map(entry => entry.text).join('\n');
   for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
-  assert.equal(manifest.entries.find(entry => entry.chunk_id === 'S2-P09-A-N04').text, '虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰');
+  assert.equal(mantra.find(entry => entry.chunk_id === 'S2-P09-A-N04').text, '虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰');
   for (const entry of manifest.entries) {
     assert.ok(typeof entry.pinyin === 'string' && entry.pinyin.trim().length > 0, `missing pinyin ${entry.chunk_id}`);
     assert.ok(typeof entry.fanyin === 'string' && entry.fanyin.trim().length > 0, `missing fanyin ${entry.chunk_id}`);
@@ -41,15 +57,18 @@ test('all 141 audio mappings match verified hashes and preserve review metadata'
       assert.equal(pyCount, hzCount, `syllable mismatch ${entry.chunk_id} group ${g}`);
     }
   }
-  assert.match(manifest.entries[0].pinyin, /^na mo sa dan tuo  su qie duo ye  e la he di  san miao san pu tuo xie$/);
-  assert.match(manifest.entries[1].pinyin, /^\(na mo\) sa dan tuo  fo tuo ju zhi shai ni shan$/);
-  assert.match(manifest.entries[2].pinyin, /bo tuo bo di  sa duo pi bi/);
-  assert.match(manifest.entries[4].pinyin, /^na mo lu ji e luo han duo nan$/);
-  assert.match(manifest.entries.find(e => e.chunk_id === 'S2-P09-A-N04').pinyin, /^hu xin  du lu yong/);
-  assert.match(manifest.entries[140].pinyin, /suo po he$/);
+  assert.match(prelude[0].pinyin, /^na mo leng yan hui shang fo pu sa \(san cheng\).*shuo jia luo xin wu dong zhuan$/);
+  assert.match(prelude[1].pinyin, /na mo shi jia mou ni fo.*na mo jin gang zang pu sa$/);
+  assert.match(mantra[0].pinyin, /^na mo sa dan tuo  su qie duo ye  e la he di  san miao san pu tuo xie$/);
+  assert.match(mantra[1].pinyin, /^\(na mo\) sa dan tuo  fo tuo ju zhi shai ni shan$/);
+  assert.match(mantra[2].pinyin, /bo tuo bo di  sa duo pi bi/);
+  assert.match(mantra[4].pinyin, /^na mo lu ji e luo han duo nan$/);
+  assert.match(mantra.find(e => e.chunk_id === 'S2-P09-A-N04').pinyin, /^hu xin  du lu yong/);
+  assert.match(mantra[140].pinyin, /suo po he$/);
 });
 
 test('user boundary adjustments transfer requested durations without altering outer coverage', () => {
+  const byOrder = new Map(manifest.entries.map(entry => [entry.order, entry]));
   for (const [left, right, start, oldBoundary, boundary, end, shift] of [
     [28, 29, 181.245, 185.795, 185.495, 190.515, -0.3],
     [52, 53, 300.565, 304.07, 303.57, 307.745, -0.5],
@@ -57,7 +76,7 @@ test('user boundary adjustments transfer requested durations without altering ou
     [100, 101, 570.295, 575.555, 576.155, 581.235, 0.6],
     [140, 141, 746.725, 751.58, 751.08, 756.947312, -0.5],
   ]) {
-    const a = manifest.entries[left - 1], b = manifest.entries[right - 1];
+    const a = byOrder.get(left), b = byOrder.get(right);
     assert.equal(a.source_start_seconds, start);
     assert.equal(a.source_end_seconds, boundary);
     assert.equal(b.source_start_seconds, boundary);
@@ -100,7 +119,15 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     page.on('response', response => { if (response.status() === 404) errors.push(`404 ${response.url()}`); });
     await page.goto(address);
     await page.locator('.entry').last().waitFor();
-    assert.equal(await page.locator('.entry').count(), 141);
+    assert.equal(await page.locator('.entry').count(), 145);
+    assert.equal(await page.locator('.entry-prelude').count(), 4);
+    assert.deepEqual(await page.locator('.entry-prelude .entry-no').allTextContents(), ['前1', '前2', '前3', '前4']);
+    assert.match(await page.locator('.page-title').first().textContent(), /^前言 · 开经仪轨与放光宣咒经文$/);
+    await page.locator('#section').selectOption('前言');
+    assert.equal(await page.locator('.entry').count(), 4);
+    assert.equal(await page.locator('#visible-count').textContent(), '4 / 145 段');
+    await page.locator('#section').selectOption('');
+    assert.equal(await page.locator('.entry').count(), 145);
     const reviewWarnings = /时界待复核|未人工试听|试听批准|复核状态|全文校勘/;
     assert.equal(await page.locator('.flag, #review-summary, #review-details').count(), 0);
     assert.doesNotMatch(await page.locator('body').innerText(), reviewWarnings);
@@ -110,6 +137,7 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('.layer-bar [data-layer="showFanyin"]').getAttribute('aria-pressed'), 'false');
     assert.equal(await page.locator('.layer-bar [data-layer="showMeaning"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#entry-1001 ruby.ruby-char').count(), 0);
     assert.equal(await page.locator('#entry-1 ruby.ruby-char').count(), 0);
     assert.equal(await page.locator('#entry-1 .entry-fanyin').count(), 0);
     assert.equal(await page.locator('#entry-1 .entry-meaning').count(), 0);
@@ -119,19 +147,23 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     assert.equal(await page.locator('.layer-bar [data-layer="showSutra"]').getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('#notice').textContent(), /至少保留一项显示内容/);
 
-    // Toggle combinations in Browse view: 咒文+拼音 (ruby), 仅拼音, and all 4 layers ON
+    // Toggle combinations in Browse view: 咒文+拼音 (ruby), 仅拼音, and all 4 layers ON across both prelude and mantra
     await page.locator('.layer-bar [data-layer="showPinyin"]').click();
+    assert.ok(await page.locator('#entry-1001 ruby.ruby-char').count() > 100);
     assert.ok(await page.locator('#entry-1 ruby.ruby-char').count() > 10);
     await page.locator('.layer-bar [data-layer="showSutra"]').click();
+    assert.equal(await page.locator('#entry-1001 .entry-pinyin-only').count(), 1);
     assert.equal(await page.locator('#entry-1 .entry-pinyin-only').count(), 1);
     await page.locator('.layer-bar [data-layer="showSutra"]').click();
     await page.locator('.layer-bar [data-layer="showFanyin"]').click();
     await page.locator('.layer-bar [data-layer="showMeaning"]').click();
+    assert.equal(await page.locator('#entry-1001 .entry-fanyin').count(), 1);
+    assert.equal(await page.locator('#entry-1001 .entry-meaning').count(), 1);
     assert.equal(await page.locator('#entry-1 .entry-fanyin').count(), 1);
     assert.equal(await page.locator('#entry-1 .entry-meaning').count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 
-    // Restore default 咒文-only before continuing standard playback/focus checks
+    // Restore default 咒文-only before continuing standard playback/focus checks (prelude #1001 + mantra #3)
     await page.locator('.layer-bar [data-layer="showPinyin"]').click();
     await page.locator('.layer-bar [data-layer="showFanyin"]').click();
     await page.locator('.layer-bar [data-layer="showMeaning"]').click();
@@ -145,7 +177,8 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     assert.equal(await page.locator('#focus-view').isVisible(), true);
     assert.doesNotMatch(await page.locator('#focus-view').innerText(), reviewWarnings);
     assert.equal(await page.locator('.focus-entry').count(), 2);
-    assert.equal(await page.locator('.focus-entry.current').getAttribute('data-id'), '1');
+    assert.equal(await page.locator('.focus-entry.current').getAttribute('data-id'), '1001');
+    assert.match(await page.locator('audio').getAttribute('src'), /pre-01\.m4a$/);
     await page.getByRole('button', { name: '放大经文字号' }).click();
     assert.equal(await page.locator('#focus-font').textContent(), '30');
     const firstAudio = await page.locator('audio').getAttribute('src');
@@ -279,14 +312,23 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     assert.match(await page.locator('#help').innerText(), /无法保证 iPhone 锁屏/);
     await page.getByRole('button', { name: '下载 / 检查全部离线音频' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: '下载 / 检查全部离线音频' }).click();
-    await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('141 / 141'), { timeout: 60000 });
+    await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('145 / 145'), { timeout: 60000 });
     await context.setOffline(true);
     await page.reload();
     await page.locator('.entry').last().waitFor();
     const offline = await page.evaluate(async () => {
+      const pre = await fetch('./audio/pre-01.m4a', { headers: { Range: 'bytes=0-99' } });
       const response = await fetch('./audio/141.m4a', { headers: { Range: 'bytes=0-99' } });
-      return { status: response.status, size: (await response.arrayBuffer()).byteLength, range: response.headers.get('Content-Range') };
+      return {
+        preStatus: pre.status,
+        preSize: (await pre.arrayBuffer()).byteLength,
+        status: response.status,
+        size: (await response.arrayBuffer()).byteLength,
+        range: response.headers.get('Content-Range'),
+      };
     });
+    assert.equal(offline.preStatus, 206);
+    assert.equal(offline.preSize, 100);
     assert.equal(offline.status, 206);
     assert.equal(offline.size, 100);
     assert.match(offline.range, /^bytes 0-99\/\d+$/);
@@ -294,28 +336,33 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.waitForFunction(() => !document.getElementById('audio').paused && document.getElementById('audio').currentTime > 0);
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await context.setOffline(false);
-    // All supported upgrade routes must retain downloads and replace only the
-    // clips changed since that version, not merely rename caches.
-    for (const version of ['v1', 'v2', 'v3', 'v4']) {
+    // All supported upgrade routes (v1..v5 -> v6) must retain existing mantra downloads,
+    // fetch the 4 new prelude clips, and replace only the mantra clips changed since that version.
+    const preludeIDs = ['pre-01', 'pre-02', 'pre-03', 'pre-04'];
+    for (const version of ['v1', 'v2', 'v3', 'v4', 'v5']) {
     await page.goto(`${address}migration-seed.html`);
-    const changedIDs = version === 'v1' ? ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141'] :
+    const changedIDs = version === 'v5' ? [] :
+      version === 'v1' ? ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141'] :
       version === 'v2' ? ['028', '029', '140', '141'] : ['140', '141'];
-    await page.evaluate(async ({ version, changedIDs }) => {
+    await page.evaluate(async ({ version, changedIDs, preludeIDs }) => {
       const old = await caches.open(`lengyan-audio-${version}`);
-      const current = await caches.open('lengyan-audio-v5');
-      for (const request of await current.keys()) await old.put(request, await current.match(request));
+      const current = await caches.open('lengyan-audio-v6');
+      for (const request of await current.keys()) {
+        if (preludeIDs.some(id => request.url.endsWith(`/${id}.m4a`))) continue;
+        await old.put(request, await current.match(request));
+      }
       for (const id of changedIDs) await old.put(new URL(`audio/${id}.m4a`, location.href), new Response('stale-audio'));
-      await caches.delete('lengyan-audio-v5');
+      await caches.delete('lengyan-audio-v6');
       for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
-    }, { version, changedIDs });
+    }, { version, changedIDs, preludeIDs });
     audioRequests.length = 0;
     await page.goto(address);
     await page.locator('.entry').last().waitFor();
-    await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('已缓存 141 / 141'));
+    await page.waitForFunction(() => document.getElementById('offline-status').textContent.includes('已缓存 145 / 145'));
     const migrated = await page.evaluate(async () => {
-      const cache = await caches.open('lengyan-audio-v5');
+      const cache = await caches.open('lengyan-audio-v6');
       const hashes = {};
-      for (const id of ['028', '029', '052', '053', '070', '071', '100', '101', '140', '141', '001']) {
+      for (const id of ['pre-01', 'pre-02', 'pre-03', 'pre-04', '028', '029', '052', '053', '070', '071', '100', '101', '140', '141', '001']) {
         const response = await cache.match(new URL(`audio/${id}.m4a`, location.href));
         if (!response) throw new Error(`Missing ${id}: ${JSON.stringify((await cache.keys()).map(request => request.url))}; location=${location.href}`);
         hashes[`audio/${id}.m4a`] = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()))).map(n => n.toString(16).padStart(2, '0')).join('');
@@ -324,17 +371,20 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     });
     const expected = JSON.parse(await readFile(new URL('audio-hashes.json', root)));
     for (const [file, hash] of Object.entries(migrated)) assert.equal(hash, expected[file], file);
-    assert.deepEqual([...new Set(audioRequests)].sort(), changedIDs.map(id => `audio/${id}.m4a`).sort(), `${version} migration downloads`);
+    assert.deepEqual([...new Set(audioRequests)].sort(), [...preludeIDs, ...changedIDs].map(id => `audio/${id}.m4a`).sort(), `${version} migration downloads`);
+    for (const name of await page.evaluate(() => caches.keys())) {
+      if (name.startsWith('lengyan-audio-') && name !== 'lengyan-audio-v6') await page.evaluate(n => caches.delete(n), name);
+    }
     }
     assert.deepEqual(errors, []);
-    console.log('Verified 320/390 portrait, 844×390 landscape, 768/1440 layouts; focus + font + resize + repeats + saved sets + 141 offline clips + Range + offline playback; no browser errors.');
+    console.log('Verified 320/390 portrait, 844×390 landscape, 768/1440 layouts; 4 prelude + 141 mantra focus + font + resize + repeats + saved sets + 145 offline clips + Range + offline playback; no browser errors.');
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));
   }
 });
 
-test('stale lengyan-shell-v6 service worker auto-upgrades to v8 and surfaces top 4 toggles without manual cache clear', { timeout: 60000 }, async () => {
+test('stale lengyan-shell-v6 service worker auto-upgrades to v9 and surfaces top 4 toggles + prelude without manual cache clear', { timeout: 60000 }, async () => {
   const types = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
     json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', m4a: 'audio/mp4' };
   let serveV6 = true;
@@ -408,10 +458,11 @@ self.addEventListener('fetch', event => {
     await page.locator('.practice-layers .layer-chip').first().waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('.entry').last().waitFor({ timeout: 15000 });
 
-    // Step 3: Verify v8 auto-activated, purged lengyan-shell-v6, preserved localStorage, and displays all 4 chips above the mobile fold
+    // Step 3: Verify v9 auto-activated, purged lengyan-shell-v6, preserved localStorage, and displays all 4 chips + 4 prelude cards
     const cacheNames = await page.evaluate(() => caches.keys());
-    assert.ok(cacheNames.includes('lengyan-shell-v8'), JSON.stringify(cacheNames));
+    assert.ok(cacheNames.includes('lengyan-shell-v9'), JSON.stringify(cacheNames));
     assert.ok(!cacheNames.includes('lengyan-shell-v6'), JSON.stringify(cacheNames));
+    assert.equal(await page.locator('.entry-prelude').count(), 4);
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
     assert.ok((await page.locator('#saved-sets').textContent()).includes('旧版早课'));
 

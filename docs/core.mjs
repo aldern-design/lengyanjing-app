@@ -32,8 +32,8 @@ export function alignSutraPinyin(text = '', pinyin = '') {
     let pIndex = 0;
     const tokens = [];
     for (const ch of Array.from(tGroup)) {
-      if (ch === '(' || ch === ')') {
-        if (pTokens[pIndex] === ch) pIndex++;
+      if (ch === '(' || ch === ')' || ch === '（' || ch === '）') {
+        if (pTokens[pIndex] === '(' || pTokens[pIndex] === ')') pIndex++;
         tokens.push({ char: ch, py: '', punct: true });
       } else if (/[\u4e00-\u9fff]/.test(ch)) {
         tokens.push({ char: ch, py: pTokens[pIndex++] || '', punct: false });

@@ -55,6 +55,24 @@ test('display layer guard prevents turning off last active toggle and aligns rub
   assert.equal(aligned.length, 2);
   assert.deepEqual(aligned[0].filter(t => !t.punct).map(t => `${t.char}:${t.py}`), ['南:na', '无:mo', '萨:sa', '怛:dan', '他:tuo']);
   assert.deepEqual(aligned[1].map(t => `${t.char}:${t.py}`), ['佛:fo', '陀:tuo', '俱:ju', '胝:zhi', '瑟:shai', '尼:ni', '钐:shan']);
+
+  const preludeAligned = alignSutraPinyin('南无楞严会上佛菩萨(三称) 妙湛总持不动尊', 'na mo leng yan hui shang fo pu sa (san cheng)  miao zhan zong chi bu dong zun');
+  assert.equal(preludeAligned.length, 2);
+  assert.deepEqual(preludeAligned[0].filter(t => !t.punct).slice(-2).map(t => `${t.char}:${t.py}`), ['三:san', '称:cheng']);
+});
+
+test('prelude orders precede mantra orders in selection and S0 backup round-trip', () => {
+  const order = [1001, 1002, 1003, 1004, 1, 2, 3];
+  assert.deepEqual(orderedSelection([2, 1003, 1, 1001], order), [1001, 1003, 1, 2]);
+  const entries = [
+    { order: 1001, chunk_id: 'S0-P00-A-N01' },
+    { order: 1002, chunk_id: 'S0-P00-A-N02' },
+    { order: 1, chunk_id: 'S1-P01-A-N01' },
+  ];
+  const backup = serializeBackup({ settings: defaults, selected: [1, 1001], sets: [] }, entries, '2026-04-19T00:00:00.000Z');
+  assert.deepEqual(backup.selected, ['S0-P00-A-N01', 'S1-P01-A-N01']);
+  const restored = applyBackup(JSON.stringify(backup), { settings: defaults, selected: [], sets: [] }, entries, 'replace');
+  assert.deepEqual(restored.selected, [1001, 1]);
 });
 
 test('backup export/import supports lengyan_backup_v1, xiuxing_suite_backup_v1, merge/replace, and clamping', () => {
