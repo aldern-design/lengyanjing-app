@@ -11,8 +11,8 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css?v=9">
-  <script type="module" src="./app.mjs?v=9"></script>
+  <link rel="stylesheet" href="./style.css?v=10">
+  <script type="module" src="./app.mjs?v=10"></script>
 </head>
 <body>
   <a class="skip" href="#reading">跳至经文</a>
@@ -76,12 +76,12 @@
           </div>
         </div>
         <div class="filters">
-          <label>会 / 章节<select id="section"><option value="">全部（前言＋五会）</option></select></label>
+          <label>会 / 章节<select id="section"><option value="">全部（前言＋五会）</option><option value="__fav__">★ 重点标记</option></select></label>
           <label>原稿页<select id="page"><option value="">全部页</option></select></label>
           <label>区块<select id="block"><option value="">全部</option></select></label>
           <label>左侧编号<select id="number"><option value="">全部</option></select></label>
         </div>
-        <div class="selection-tools"><span>勾选可跨页、多选；始终依原稿顺序播放。</span><div><button id="select-visible" class="quiet">选中本页结果</button><button id="clear" class="quiet">清空所选</button></div></div>
+        <div class="selection-tools"><span>勾选可跨页、多选；点 ☆ 标记易错句，听诵时醒目提示。</span><div><button id="select-favs" type="button" class="quiet">选中重点</button><button id="select-visible" class="quiet">选中本页结果</button><button id="clear" class="quiet">清空所选</button></div></div>
         <div id="entries" aria-busy="true"><p class="loading">正在展开经文……</p></div>
         <noscript>本应用需要 JavaScript 才能显示经文与分段音频。</noscript>
       </section>

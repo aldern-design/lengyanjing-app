@@ -21,18 +21,22 @@ test('loop wraps and each mode repeats N times then finishes', () => {
   assert.equal(nextPosition(0, 1, 1, 'each', 1), null);
 });
 test('saved data rejects malformed or unsafe shapes instead of hiding corruption', () => {
-  for (const raw of ['{', 'null', '[]', '{"settings":{"speed":99}}', '{"sets":[{"name":"x","ids":[999]}]}']) {
+  for (const raw of ['{', 'null', '[]', '{"settings":{"speed":99}}', '{"sets":[{"name":"x","ids":[999]}]}', '{"favorites":[999]}']) {
     assert.throws(() => parseSaved(raw, [1, 2]));
   }
   const saved = parseSaved('{"settings":{"speed":0.8},"selected":[2,1],"sets":[{"name":"晨课","ids":[2]}]}', [1, 2]);
   assert.equal(saved.settings.speed, 0.8);
   assert.deepEqual(saved.selected, [1, 2]);
+  assert.deepEqual(saved.favorites, []);
   assert.equal(saved.settings.showSutra, true);
   assert.equal(saved.settings.showPinyin, false);
   assert.equal(saved.settings.showFanyin, false);
   assert.equal(saved.settings.showMeaning, false);
   assert.equal(saved.sets[0].showSutra, true);
   assert.equal(saved.sets[0].showPinyin, false);
+
+  const savedWithFavs = parseSaved('{"selected":[1],"favorites":[2,1]}', [1, 2]);
+  assert.deepEqual(savedWithFavs.favorites, [1, 2]);
 });
 
 test('display layer guard prevents turning off last active toggle and aligns ruby tokens', () => {
@@ -84,12 +88,14 @@ test('backup export/import supports lengyan_backup_v1, xiuxing_suite_backup_v1, 
   const current = {
     settings: { mode: 'loop', count: 5, gap: 2, speed: 0.9, font: 30, showSutra: true, showPinyin: true, showFanyin: false, showMeaning: false },
     selected: [3, 1],
+    favorites: [3],
     sets: [{ name: '晨课', ids: [1], showSutra: true, showPinyin: true, showFanyin: false, showMeaning: false }],
   };
   const exported = serializeBackup(current, sampleEntries, '2026-04-19T00:00:00.000Z');
   assert.equal(exported.schema, 'lengyan_backup_v1');
   assert.equal(exported.schemaVersion, 1);
   assert.deepEqual(exported.selected, ['S1-P01-A-N01', 'S1-P01-A-N03']);
+  assert.deepEqual(exported.favorites, ['S1-P01-A-N03']);
   assert.equal(exported.settings.repeat, 5);
   assert.equal(exported.settings.fontSize, 30);
   assert.deepEqual(exported.sets['晨课'].selected, ['S1-P01-A-N01']);
@@ -100,17 +106,20 @@ test('backup export/import supports lengyan_backup_v1, xiuxing_suite_backup_v1, 
     schemaVersion: 1,
     exportedAt: '2026-04-19T01:00:00.000Z',
     selected: ['S1-P01-A-N02', 'UNKNOWN-CHUNK'],
+    favorites: ['S1-P01-A-N01', 'UNKNOWN-CHUNK'],
     settings: { mode: 'each', repeat: 999, speed: 0.1, gap: -4, fontSize: 12, showSutra: false, showPinyin: false, showFanyin: false, showMeaning: false },
     sets: { '晚课': { selected: ['S1-P01-A-N02', 'S1-P01-A-N03'], showSutra: false, showPinyin: true, showFanyin: false, showMeaning: true } },
   };
   const merged = applyBackup(JSON.stringify(incoming), current, sampleEntries, 'merge');
   assert.deepEqual(merged.selected, [1, 3]);
+  assert.deepEqual(merged.favorites, [1, 3]);
   assert.equal(merged.settings.speed, 0.9);
   assert.deepEqual(merged.sets.map(s => s.name), ['晨课', '晚课']);
   assert.equal(merged.sets[1].showMeaning, true);
 
   const replaced = applyBackup(JSON.stringify(incoming), current, sampleEntries, 'replace');
   assert.deepEqual(replaced.selected, [2]);
+  assert.deepEqual(replaced.favorites, [1]);
   assert.equal(replaced.settings.count, 99);
   assert.equal(replaced.settings.speed, 0.5);
   assert.equal(replaced.settings.gap, 0);
@@ -124,12 +133,14 @@ test('backup export/import supports lengyan_backup_v1, xiuxing_suite_backup_v1, 
       'lengyan-practice-v1': JSON.stringify({
         settings: { mode: 'once', count: 2, gap: 1, speed: 1.1, font: 26, showSutra: true, showPinyin: false, showFanyin: true, showMeaning: true },
         selected: [2, 3],
+        favorites: [3, 1],
         sets: [{ name: '百宝箱同步', ids: [2], showSutra: true, showPinyin: false, showFanyin: true, showMeaning: false }],
       }),
     },
   };
   const fromSuite = applyBackup(JSON.stringify(suiteBackup), current, sampleEntries, 'replace');
   assert.deepEqual(fromSuite.selected, [2, 3]);
+  assert.deepEqual(fromSuite.favorites, [1, 3]);
   assert.equal(fromSuite.settings.showFanyin, true);
   assert.equal(fromSuite.sets[0].name, '百宝箱同步');
 

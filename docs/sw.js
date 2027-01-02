@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'lengyan-shell-v9';
+const SHELL_CACHE = 'lengyan-shell-v10';
 const AUDIO_CACHE = 'lengyan-audio-v6';
 const ROOT = new URL('./', self.location.href);
-const SHELL = ['./', 'index.html', 'style.css?v=9', 'app.mjs?v=9', 'core.mjs?v=9', 'content.json?v=9',
+const SHELL = ['./', 'index.html', 'style.css?v=10', 'app.mjs?v=10', 'core.mjs?v=10', 'content.json?v=10',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, ROOT).href);
 const PRELUDE_AUDIO = ['pre-01.m4a', 'pre-02.m4a', 'pre-03.m4a', 'pre-04.m4a'];
 const audioURLs = () => [

@@ -2,7 +2,7 @@ import {
   defaults, settingInputs, normalizeLayers, toggleLayerState,
   alignSutraPinyin, orderedSelection, nextPosition, parseSaved,
   serializeBackup, applyBackup, GapTimer,
-} from './core.mjs?v=9';
+} from './core.mjs?v=10';
 
 const TOTAL_ENTRIES = 145;
 const isPrelude = entry => entry.section === '前言';
@@ -16,6 +16,9 @@ const entryLocation = entry => isPrelude(entry)
 const entryAriaLabel = entry => isPrelude(entry)
   ? `选择前言第 ${entry.left_number} 段：${entry.title}`
   : `选择第 ${entry.order} 段，左侧编号 ${entry.left_number}`;
+const entryFavAriaLabel = (entry, starred) => isPrelude(entry)
+  ? `${starred ? '取消重点留意' : '标记重点留意'}：前言第 ${entry.left_number} 段 ${entry.title}`
+  : `${starred ? '取消重点留意' : '标记重点留意'}：第 ${entry.order} 段，左侧编号 ${entry.left_number}`;
 const entryFullLabel = entry => isPrelude(entry)
   ? `前言 · 第 ${entry.left_number} 段 · ${entry.title}`
   : `${entry.section} · 第 ${entry.printed_page} 页 · ${entry.block} 区 · 左侧 ${entry.left_number}`;
@@ -27,16 +30,22 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 const key = 'lengyan-practice-v1';
 const gapTimer = new GapTimer();
-let entries = [], order = [], selected = new Set(), sets = [], settings = { ...defaults };
+let entries = [], order = [], selected = new Set(), favorites = new Set(), sets = [], settings = { ...defaults };
 let queue = [], position = { index: 0, repetition: 1 }, active = false, started = false, generation = 0;
 let worker = null;
 const notify = message => { $('notice').textContent = message; $('focus-notice').textContent = message; };
 const time = seconds => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`;
 const current = () => entries.find(entry => entry.order === queue[position.index]);
+const playerLabelText = entry => favorites.has(entry.order) ? `★ 重点留意 · ${entryFullLabel(entry)}` : entryFullLabel(entry);
 
 function persist() {
   try {
-    localStorage.setItem(key, JSON.stringify({ settings, selected: [...selected], sets }));
+    localStorage.setItem(key, JSON.stringify({
+      settings,
+      selected: [...selected],
+      favorites: orderedSelection([...favorites], order),
+      sets,
+    }));
   } catch (error) {
     notify(`无法保存练习：${error.message}。请检查浏览器储存权限。`);
   }
@@ -53,8 +62,55 @@ function syncSelection() {
   for (const row of document.querySelectorAll('.entry')) {
     const checked = selected.has(Number(row.dataset.id));
     row.classList.toggle('check-selected', checked);
-    row.querySelector('input').checked = checked;
+    row.querySelector('.entry-check input').checked = checked;
   }
+}
+
+function syncFavorites() {
+  for (const row of document.querySelectorAll('.entry')) {
+    const id = Number(row.dataset.id);
+    const entry = entries.find(item => item.order === id);
+    const fav = favorites.has(id);
+    row.classList.toggle('is-fav', fav);
+    const btn = row.querySelector('.entry-fav');
+    if (btn && entry) {
+      btn.classList.toggle('active', fav);
+      btn.setAttribute('aria-pressed', String(fav));
+      btn.setAttribute('aria-label', entryFavAriaLabel(entry, fav));
+      btn.textContent = fav ? '★' : '☆';
+    }
+    const badge = row.querySelector('.fav-badge');
+    if (badge) badge.hidden = !fav;
+  }
+  for (const card of document.querySelectorAll('.focus-entry')) {
+    const id = Number(card.dataset.id);
+    const entry = entries.find(item => item.order === id);
+    const fav = favorites.has(id);
+    card.classList.toggle('is-fav', fav);
+    const callout = card.querySelector('.fav-callout');
+    if (callout) callout.hidden = !fav;
+    const btn = card.querySelector('.focus-fav');
+    if (btn && entry) {
+      btn.classList.toggle('active', fav);
+      btn.setAttribute('aria-pressed', String(fav));
+      btn.setAttribute('aria-label', entryFavAriaLabel(entry, fav));
+      btn.textContent = fav ? '★' : '☆';
+    }
+  }
+  if (started && current()) {
+    $('player-label').textContent = playerLabelText(current());
+    $('player-label').classList.toggle('is-fav', favorites.has(current().order));
+  } else {
+    $('player-label').classList.remove('is-fav');
+  }
+}
+
+function toggleFavorite(entryOrder) {
+  if (favorites.has(entryOrder)) favorites.delete(entryOrder);
+  else favorites.add(entryOrder);
+  if ($('section').value === '__fav__') renderEntries();
+  else syncFavorites();
+  persist();
 }
 
 function syncLayerChips() {
@@ -173,10 +229,19 @@ function applySettings() {
 }
 
 function visibleEntries() {
-  return entries.filter(entry => [
-    ['section', entry.section], ['page', entry.printed_page],
-    ['block', entry.block], ['number', entry.left_number],
-  ].every(([id, value]) => !$(id).value || String(value) === $(id).value));
+  const sectionValue = $('section').value;
+  return entries.filter(entry => {
+    if (sectionValue === '__fav__') {
+      if (!favorites.has(entry.order)) return false;
+    } else if (sectionValue && String(entry.section) !== sectionValue) {
+      return false;
+    }
+    return [
+      ['page', entry.printed_page],
+      ['block', entry.block],
+      ['number', entry.left_number],
+    ].every(([id, value]) => !$(id).value || String(value) === $(id).value);
+  });
 }
 
 function renderEntries() {
@@ -197,18 +262,19 @@ function renderEntries() {
     row.className = isPrelude(entry) ? 'entry entry-prelude' : 'entry';
     row.id = `entry-${entry.order}`;
     row.dataset.id = entry.order;
-    row.innerHTML = `<label class="entry-check"><input type="checkbox"></label><div class="entry-body"><div class="entry-meta"><span class="entry-no"></span><span class="location"></span></div></div><button class="entry-play" aria-label="播放此段">▷</button>`;
-    row.querySelector('input').setAttribute('aria-label', entryAriaLabel(entry));
+    row.innerHTML = `<div class="entry-controls"><button type="button" class="entry-fav" aria-pressed="false">☆</button><label class="entry-check"><input type="checkbox"></label></div><div class="entry-body"><div class="entry-meta"><span class="entry-no"></span><span class="location"></span><span class="fav-badge" hidden>★ 重点留意</span></div></div><button class="entry-play" aria-label="播放此段">▷</button>`;
+    row.querySelector('.entry-check input').setAttribute('aria-label', entryAriaLabel(entry));
     row.querySelector('.entry-no').textContent = badgeCode(entry);
     row.querySelector('.location').textContent = entryLocation(entry);
     row.querySelector('.entry-body').append(buildEntryContent(entry));
-    row.querySelector('input').addEventListener('change', event => {
+    row.querySelector('.entry-fav').addEventListener('click', () => toggleFavorite(entry.order));
+    row.querySelector('.entry-check input').addEventListener('change', event => {
       stop();
       event.target.checked ? selected.add(entry.order) : selected.delete(entry.order);
       syncSelection();
       persist();
     });
-    row.querySelector('button').addEventListener('click', () => {
+    row.querySelector('.entry-play').addEventListener('click', () => {
       stop();
       selected = new Set([entry.order]);
       syncSelection();
@@ -220,12 +286,15 @@ function renderEntries() {
   if (!visible.length) {
     const empty = document.createElement('p');
     empty.className = 'loading';
-    empty.textContent = '没有匹配段落，请调整上方筛选。已选段落仍保留。';
+    empty.textContent = $('section').value === '__fav__' && !favorites.size
+      ? '尚未标记重点段落。点击段落左侧勾选框上方的「☆」即可标记易错句，方便集中温习。'
+      : '没有匹配段落，请调整上方筛选。已选段落仍保留。';
     fragment.append(empty);
   }
   $('entries').replaceChildren(fragment);
   $('entries').setAttribute('aria-busy', 'false');
   syncSelection();
+  syncFavorites();
   highlight(false);
 }
 
@@ -263,12 +332,29 @@ function enterFocus() {
     const article = document.createElement('article');
     article.className = 'focus-entry';
     article.dataset.id = id;
+    const head = document.createElement('div');
+    head.className = 'focus-entry-head';
     const label = document.createElement('h3');
     label.textContent = entryFullLabel(entry);
-    article.append(label, buildEntryContent(entry));
+    const actions = document.createElement('div');
+    actions.className = 'focus-entry-actions';
+    const callout = document.createElement('span');
+    callout.className = 'fav-callout';
+    callout.textContent = '★ 重点留意';
+    callout.hidden = true;
+    const favBtn = document.createElement('button');
+    favBtn.type = 'button';
+    favBtn.className = 'focus-fav';
+    favBtn.setAttribute('aria-pressed', 'false');
+    favBtn.textContent = '☆';
+    favBtn.addEventListener('click', () => toggleFavorite(entry.order));
+    actions.append(callout, favBtn);
+    head.append(label, actions);
+    article.append(head, buildEntryContent(entry));
     fragment.append(article);
   }
   $('focus-scroll').replaceChildren(fragment);
+  syncFavorites();
   $('focus-view').hidden = false;
   document.body.classList.add('focused');
   document.querySelector('main').inert = true;
@@ -299,6 +385,7 @@ function stop(message = '已停止') {
   gapTimer.cancel();
   audio.pause();
   audio.currentTime = 0;
+  $('player-label').classList.remove('is-fav');
   updatePlayer(message);
   highlight(false);
 }
@@ -323,7 +410,8 @@ function loadPosition(next) {
   const entry = current();
   audio.src = new URL(entry.audio_file, import.meta.url).href;
   audio.playbackRate = settings.speed;
-  $('player-label').textContent = entryFullLabel(entry);
+  $('player-label').textContent = playerLabelText(entry);
+  $('player-label').classList.toggle('is-fav', favorites.has(entry.order));
   $('now-text').textContent = nowSummary(entry);
   $('duration').textContent = time(entry.duration_seconds);
   $('progress').value = 0;
@@ -446,6 +534,14 @@ new ResizeObserver(([entry]) => {
   document.documentElement.style.setProperty('--player-height', `${entry.target.getBoundingClientRect().height}px`);
 }).observe(document.querySelector('.player'));
 for (const id of ['section', 'page', 'block', 'number']) $(id).addEventListener('change', renderEntries);
+$('select-favs').addEventListener('click', () => {
+  if (!favorites.size) return notify('尚未标记重点段落，请先点勾选框上方的「☆」标记易错句。');
+  stop();
+  selected = new Set(orderedSelection([...favorites], order));
+  syncSelection();
+  persist();
+  notify(`已选中全部重点标记，共 ${selected.size} 段。`);
+});
 $('select-visible').addEventListener('click', () => {
   stop();
   visibleEntries().forEach(entry => selected.add(entry.order));
@@ -487,7 +583,7 @@ $('export-backup').addEventListener('click', () => {
   if (!entries.length) return notify('资料尚未载入，暂无法导出。');
   const now = new Date();
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-  const payload = serializeBackup({ settings, selected: [...selected], sets }, entries, now.toISOString());
+  const payload = serializeBackup({ settings, selected: [...selected], favorites: [...favorites], sets }, entries, now.toISOString());
   const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -509,19 +605,20 @@ $('import-file').addEventListener('change', async event => {
   try {
     const raw = await file.text();
     const importMode = $('import-mode').value;
-    const next = applyBackup(raw, { settings, selected: [...selected], sets }, entries, importMode);
+    const next = applyBackup(raw, { settings, selected: [...selected], favorites: [...favorites], sets }, entries, importMode);
     stop();
     settings = next.settings;
     selected = new Set(next.selected);
+    favorites = new Set(next.favorites);
     sets = next.sets;
     applySettings();
     paintSets();
+    renderEntries();
     refreshDisplayedLayers();
-    syncSelection();
     persist();
     notify(importMode === 'replace'
-      ? `已完全覆盖导入备份：已选 ${selected.size} 段，练习集 ${sets.length} 个。`
-      : `已合并导入备份：当前已选 ${selected.size} 段，练习集共 ${sets.length} 个。`);
+      ? `已完全覆盖导入备份：已选 ${selected.size} 段，重点 ${favorites.size} 段，练习集 ${sets.length} 个。`
+      : `已合并导入备份：当前已选 ${selected.size} 段，重点 ${favorites.size} 段，练习集共 ${sets.length} 个。`);
   } catch (error) {
     notify(`导入备份失败：${error.message}`);
   }
@@ -604,7 +701,7 @@ $('download').addEventListener('click', async () => {
 });
 
 try {
-  const response = await fetch('./content.json?v=9');
+  const response = await fetch('./content.json?v=10');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const manifest = await response.json();
   entries = manifest.entries;
@@ -617,6 +714,7 @@ try {
       const saved = parseSaved(raw, order);
       settings = saved.settings;
       selected = new Set(saved.selected);
+      favorites = new Set(saved.favorites);
       sets = saved.sets;
     }
   } catch (error) {

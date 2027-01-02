@@ -42,8 +42,13 @@ test('all 145 audio mappings (4 prelude + 141 mantra) match verified hashes and 
     assert.equal(createHash('sha256').update(await readFile(new URL(entry.audio_file, root))).digest('hex'), hashes[entry.audio_file]);
   }
   const text = mantra.map(entry => entry.text).join('\n');
-  for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
+  for (const correction of ['鞞弊', '突悉乏', '昕', '乂耆唎', '宅祛革']) assert.ok(text.replaceAll(' ', '').includes(correction), correction);
+  assert.ok(!text.includes('宅祛草'));
   assert.equal(mantra.find(entry => entry.chunk_id === 'S2-P09-A-N04').text, '虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰');
+  const chunk118 = mantra.find(entry => entry.chunk_id === 'S5-P19-A-N04');
+  assert.equal(chunk118.order, 118);
+  assert.equal(chunk118.text, '阿播萨摩啰 揭啰诃 宅祛革 茶耆尼 揭啰诃 唎佛帝 揭啰诃');
+  assert.equal(chunk118.pinyin, 'e bo sa mo la  jie la he  zhai que ge  cha qi ni  jie la he  li fo di  jie la he');
   for (const entry of manifest.entries) {
     assert.ok(typeof entry.pinyin === 'string' && entry.pinyin.trim().length > 0, `missing pinyin ${entry.chunk_id}`);
     assert.ok(typeof entry.fanyin === 'string' && entry.fanyin.trim().length > 0, `missing fanyin ${entry.chunk_id}`);
@@ -167,6 +172,41 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.locator('.layer-bar [data-layer="showPinyin"]').click();
     await page.locator('.layer-bar [data-layer="showFanyin"]').click();
     await page.locator('.layer-bar [data-layer="showMeaning"]').click();
+
+    // Verify per-verse Favourite button sits directly on top of Checkbox, filters __fav__, and supports 选中重点 / 清空所选
+    const starVsCheck = await page.evaluate(() => {
+      const star = document.querySelector('#entry-3 .entry-fav').getBoundingClientRect();
+      const check = document.querySelector('#entry-3 .entry-check input').getBoundingClientRect();
+      return { starBottom: star.bottom, checkTop: check.top, centerDelta: Math.abs((star.left + star.width / 2) - (check.left + check.width / 2)) };
+    });
+    assert.ok(starVsCheck.starBottom <= starVsCheck.checkTop + 2, JSON.stringify(starVsCheck));
+    assert.ok(starVsCheck.centerDelta < 4, JSON.stringify(starVsCheck));
+
+    await page.locator('#section').selectOption('__fav__');
+    assert.equal(await page.locator('.entry').count(), 0);
+    assert.match(await page.locator('#entries').textContent(), /尚未标记重点段落/);
+    await page.locator('#section').selectOption('');
+
+    // Star verse #3 as a mistake/attention verse; selection checkbox stays unchanged until 选中重点
+    await page.locator('#entry-3 .entry-fav').click();
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#entry-3 .fav-badge').isVisible(), true);
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 1 段');
+    await page.locator('#section').selectOption('__fav__');
+    assert.equal(await page.locator('.entry').count(), 1);
+    assert.equal(await page.locator('.entry').first().getAttribute('id'), 'entry-3');
+    await page.locator('#section').selectOption('');
+
+    await page.locator('#select-favs').click();
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 1 段');
+    assert.equal(await page.locator('#entry-3 .entry-check input').isChecked(), true);
+    // 清空所选 clears checkboxes ONLY, never favorites
+    await page.locator('#clear').click();
+    assert.equal(await page.locator('#selection-total').textContent(), '已选 0 段');
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'true');
+
+    // Re-select prelude #1001 + starred mantra #3 for Focus Reading & Player Bar attention verification
+    await page.locator('#entry-1001 .entry-check input').check();
     await page.getByLabel('选择第 3 段，左侧编号 3', { exact: true }).check();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
     await page.getByLabel('保存当前所选', { exact: true }).fill('测试温习');
@@ -179,6 +219,16 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     assert.equal(await page.locator('.focus-entry').count(), 2);
     assert.equal(await page.locator('.focus-entry.current').getAttribute('data-id'), '1001');
     assert.match(await page.locator('audio').getAttribute('src'), /pre-01\.m4a$/);
+    // Upcoming verse #3 in Focus View already shows ★ 重点留意 callout before becoming current
+    assert.equal(await page.locator('.focus-entry[data-id="1001"] .fav-callout').isVisible(), false);
+    assert.equal(await page.locator('.focus-entry[data-id="3"]').evaluate(el => el.classList.contains('is-fav')), true);
+    assert.equal(await page.locator('.focus-entry[data-id="3"] .fav-callout').isVisible(), true);
+    // Live toggling star inside Focus View on #1001 updates #player-label without interrupting audio
+    await page.locator('.focus-entry[data-id="1001"] .focus-fav').click();
+    assert.match(await page.locator('#player-label').textContent(), /^★ 重点留意 · 前言/);
+    assert.equal(await page.evaluate(() => document.getElementById('audio').paused), false);
+    await page.locator('.focus-entry[data-id="1001"] .focus-fav').click();
+    assert.doesNotMatch(await page.locator('#player-label').textContent(), /^★ 重点留意/);
     await page.getByRole('button', { name: '放大经文字号' }).click();
     assert.equal(await page.locator('#focus-font').textContent(), '30');
     const firstAudio = await page.locator('audio').getAttribute('src');
@@ -211,13 +261,20 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.getByRole('button', { name: '下一段', exact: true }).click();
     await page.waitForFunction(() => document.getElementById('audio').src.endsWith('003.m4a'));
     assert.equal(await page.locator('.entry.current').getAttribute('data-id'), '3');
+    assert.match(await page.locator('#player-label').textContent(), /^★ 重点留意 · 第一会/);
+    // Toggling .entry-fav in Browse view while playing must NOT pause or reset audio playback
+    await page.locator('#entry-1 .entry-fav').click();
+    assert.equal(await page.evaluate(() => document.getElementById('audio').paused), false);
+    assert.equal(await page.locator('#entry-1 .entry-fav').getAttribute('aria-pressed'), 'true');
+    await page.locator('#entry-1 .entry-fav').click();
     await page.getByRole('button', { name: '停止', exact: true }).click();
     await page.reload();
     await page.locator('.entry').last().waitFor();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'true');
     assert.ok((await page.locator('#saved-sets').textContent()).includes('测试温习'));
 
-    // Legacy localStorage migration (without the 4 show* booleans) + JSON Export/Import round-trip
+    // Legacy localStorage migration (without the 4 show* booleans or favorites) + JSON Export/Import round-trip
     await page.evaluate(() => {
       localStorage.setItem('lengyan-practice-v1', JSON.stringify({
         settings: { mode: 'once', count: 3, gap: 1, speed: 0.95, font: 30 },
@@ -228,6 +285,8 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.reload();
     await page.locator('.entry').last().waitFor();
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'false');
+    await page.locator('#entry-3 .entry-fav').click();
     assert.equal(await page.locator('.layer-bar [data-layer="showSutra"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'false');
 
@@ -240,13 +299,15 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     const exportedJson = JSON.parse(exportedText);
     assert.equal(exportedJson.schema, 'lengyan_backup_v1');
     assert.deepEqual(exportedJson.selected, ['S1-P01-A-N01', 'S1-P01-A-N03']);
+    assert.deepEqual(exportedJson.favorites, ['S1-P01-A-N03']);
 
-    // Import in merge mode adds new set while keeping existing '测试温习'
+    // Import in merge mode adds new set and unions favorites while keeping existing '测试温习'
     const mergePayload = JSON.stringify({
       schema: 'lengyan_backup_v1',
       schemaVersion: 1,
       exportedAt: '2026-04-19T00:00:00.000Z',
       selected: ['S1-P01-A-N05'],
+      favorites: ['S1-P01-A-N05'],
       settings: { mode: 'once', repeat: 2, speed: 1, gap: 0, fontSize: 26, showSutra: true, showPinyin: true, showFanyin: false, showMeaning: true },
       sets: { '导入晚课': { selected: ['S1-P01-A-N05'], showSutra: true, showPinyin: true, showFanyin: false, showMeaning: true } },
     });
@@ -254,16 +315,22 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
     await page.locator('#import-file').setInputFiles({ name: 'merge.json', mimeType: 'application/json', buffer: Buffer.from(mergePayload, 'utf8') });
     await page.waitForFunction(() => document.getElementById('saved-sets').options.length === 3);
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#entry-5 .entry-fav').getAttribute('aria-pressed'), 'true');
 
-    // Import in replace mode replaces selected, settings, and sets, then restore original exported backup
+    // Import in replace mode replaces selected, favorites, settings, and sets, then restore original exported backup
     await page.locator('#import-mode').selectOption('replace');
     await page.locator('#import-file').setInputFiles({ name: 'replace.json', mimeType: 'application/json', buffer: Buffer.from(mergePayload, 'utf8') });
     await page.waitForFunction(() => document.getElementById('selection-total').textContent === '已选 1 段');
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#entry-5 .entry-fav').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.layer-bar [data-layer="showPinyin"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.layer-bar [data-layer="showMeaning"]').getAttribute('aria-pressed'), 'true');
 
     await page.locator('#import-file').setInputFiles({ name: 'restore.json', mimeType: 'application/json', buffer: Buffer.from(exportedText, 'utf8') });
     await page.waitForFunction(() => document.getElementById('selection-total').textContent === '已选 2 段');
+    assert.equal(await page.locator('#entry-3 .entry-fav').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#entry-5 .entry-fav').getAttribute('aria-pressed'), 'false');
     await page.locator('#mode').selectOption('each');
     await page.locator('#count').fill('2');
     await page.locator('#count').press('Tab');
@@ -384,7 +451,7 @@ test('project-subpath browser: focus, resize, repeats, persistence and offline a
   }
 });
 
-test('stale lengyan-shell-v6 service worker auto-upgrades to v9 and surfaces top 4 toggles + prelude without manual cache clear', { timeout: 60000 }, async () => {
+test('stale lengyan-shell-v6 service worker auto-upgrades to v10 and surfaces top 4 toggles + prelude without manual cache clear', { timeout: 60000 }, async () => {
   const types = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript',
     json: 'application/json', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', m4a: 'audio/mp4' };
   let serveV6 = true;
@@ -458,9 +525,9 @@ self.addEventListener('fetch', event => {
     await page.locator('.practice-layers .layer-chip').first().waitFor({ state: 'visible', timeout: 15000 });
     await page.locator('.entry').last().waitFor({ timeout: 15000 });
 
-    // Step 3: Verify v9 auto-activated, purged lengyan-shell-v6, preserved localStorage, and displays all 4 chips + 4 prelude cards
+    // Step 3: Verify v10 auto-activated, purged lengyan-shell-v6, preserved localStorage, and displays all 4 chips + 4 prelude cards
     const cacheNames = await page.evaluate(() => caches.keys());
-    assert.ok(cacheNames.includes('lengyan-shell-v9'), JSON.stringify(cacheNames));
+    assert.ok(cacheNames.includes('lengyan-shell-v10'), JSON.stringify(cacheNames));
     assert.ok(!cacheNames.includes('lengyan-shell-v6'), JSON.stringify(cacheNames));
     assert.equal(await page.locator('.entry-prelude').count(), 4);
     assert.equal(await page.locator('#selection-total').textContent(), '已选 2 段');

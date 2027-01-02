@@ -82,12 +82,13 @@ export function parseSaved(raw, order) {
     return orderedSelection(list, order);
   };
   const selected = ids(value.selected ?? [order[0]]);
+  const favorites = ids(value.favorites ?? []);
   if (!Array.isArray(value.sets ?? []) || (value.sets?.length ?? 0) > 50) throw new Error('练习集格式错误');
   const sets = (value.sets ?? []).map(set => {
     if (!set || typeof set.name !== 'string' || !set.name.trim() || set.name.length > 40) throw new Error('练习集名称无效');
     return { name: set.name.trim(), ids: ids(set.ids), ...normalizeLayers(set) };
   });
-  return { settings, selected, sets };
+  return { settings, selected, favorites, sets };
 }
 
 function clampInt(value, min, max, fallback) {
@@ -103,7 +104,7 @@ function clampStep(value, min, max, step, fallback) {
   return Number((Math.round(clamped / step) * step).toFixed(4));
 }
 
-export function serializeBackup({ settings, selected, sets }, entries, exportedAt = new Date().toISOString()) {
+export function serializeBackup({ settings, selected, favorites, sets }, entries, exportedAt = new Date().toISOString()) {
   const order = entries.map(entry => entry.order);
   const orderToChunk = new Map(entries.map(entry => [entry.order, entry.chunk_id]));
   const layers = normalizeLayers(settings);
@@ -121,6 +122,7 @@ export function serializeBackup({ settings, selected, sets }, entries, exportedA
     schemaVersion: 1,
     exportedAt,
     selected: orderedSelection(selected ?? [], order).map(id => orderToChunk.get(id)).filter(Boolean),
+    favorites: orderedSelection(favorites ?? [], order).map(id => orderToChunk.get(id)).filter(Boolean),
     settings: {
       mode: ['once', 'loop', 'each'].includes(settings?.mode) ? settings.mode : defaults.mode,
       repeat: clampInt(settings?.count ?? settings?.repeat, 1, 99, defaults.count),
@@ -167,6 +169,8 @@ function normalizeBackupPayload(source, entries) {
 
   const hasSelected = source.selected !== undefined;
   const selected = hasSelected ? resolveChunkOrders(source.selected, chunkToOrder, validOrders, order) : [];
+  const hasFavorites = source.favorites !== undefined;
+  const favorites = hasFavorites ? resolveChunkOrders(source.favorites, chunkToOrder, validOrders, order) : [];
 
   const rawSets = source.sets ?? {};
   const normalizedSets = [];
@@ -198,7 +202,7 @@ function normalizeBackupPayload(source, entries) {
     throw new Error('备份练习集格式错误');
   }
 
-  return { settings, selected, hasSelected, sets: normalizedSets.slice(0, 50) };
+  return { settings, selected, hasSelected, favorites, hasFavorites, sets: normalizedSets.slice(0, 50) };
 }
 
 export function applyBackup(raw, current, entries, importMode = 'merge') {
@@ -225,11 +229,13 @@ export function applyBackup(raw, current, entries, importMode = 'merge') {
     return {
       settings: imported.settings,
       selected: imported.selected.length ? imported.selected : [order[0]],
+      favorites: imported.favorites,
       sets: imported.sets,
     };
   }
 
   const currentSelected = orderedSelection(current?.selected ?? [], order);
+  const currentFavorites = orderedSelection(current?.favorites ?? [], order);
   const currentSets = (current?.sets ?? []).map(set => ({
     name: set.name,
     ids: orderedSelection(set.ids ?? [], order),
@@ -251,6 +257,7 @@ export function applyBackup(raw, current, entries, importMode = 'merge') {
   return {
     settings: current?.settings ? { ...defaults, ...current.settings, ...normalizeLayers(current.settings) } : imported.settings,
     selected: currentSelected.length ? currentSelected : (imported.selected.length ? imported.selected : [order[0]]),
+    favorites: orderedSelection([...currentFavorites, ...imported.favorites], order),
     sets: [...byName.values()].slice(0, 50),
   };
 }

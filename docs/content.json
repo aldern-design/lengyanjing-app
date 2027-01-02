@@ -2926,7 +2926,7 @@
       "pdf_page": 20,
       "block": "A",
       "left_number": 4,
-      "text": "阿播萨摩啰 揭啰诃 宅祛草 茶耆尼 揭啰诃 唎佛帝 揭啰诃",
+      "text": "阿播萨摩啰 揭啰诃 宅祛革 茶耆尼 揭啰诃 唎佛帝 揭啰诃",
       "source_start_seconds": 649.7,
       "source_end_seconds": 655.96,
       "duration_seconds": 6.26,
@@ -2936,7 +2936,7 @@
       "timing_review_flags": [],
       "listening_review_status": "not_human_reviewed",
       "original_audio_file": "audio/118_第五会_p19_A_04.m4a",
-      "pinyin": "e bo sa mo la  jie la he  zhai que cao  cha qi ni  jie la he  li fo di  jie la he",
+      "pinyin": "e bo sa mo la  jie la he  zhai que ge  cha qi ni  jie la he  li fo di  jie la he",
       "fanyin": "apasmāra grahāḥ ḍāka ḍākinī grahāḥ revatī grahāḥ",
       "meaning": "羊癫疯鬼祟、厌蛊荼吉尼女鬼祟、奎宿恼小儿鬼祟，",
       "sequence": 122
@@ -3590,6 +3590,15 @@
       "previous_text": "虎昕 都卢雍 波啰瑟地耶 三般叉 羯啰啰",
       "corrected_text": "虎昕 都卢雍 波啰瑟地耶 三般叉 擎羯啰",
       "scope": "Exact user-confirmed text replacement only; audio, timestamps and review flags unchanged."
+    },
+    {
+      "date": "2027-01-02",
+      "chunk_id": "S5-P19-A-N04",
+      "previous_text": "阿播萨摩啰 揭啰诃 宅祛草 茶耆尼 揭啰诃 唎佛帝 揭啰诃",
+      "corrected_text": "阿播萨摩啰 揭啰诃 宅祛革 茶耆尼 揭啰诃 唎佛帝 揭啰诃",
+      "previous_pinyin": "e bo sa mo la  jie la he  zhai que cao  cha qi ni  jie la he  li fo di  jie la he",
+      "corrected_pinyin": "e bo sa mo la  jie la he  zhai que ge  cha qi ni  jie la he  li fo di  jie la he",
+      "scope": "Exact user-confirmed text and pinyin replacement (宅祛草->宅祛革, cao->ge); audio, timestamps and review flags unchanged."
     }
   ],
   "boundary_adjustments": [
