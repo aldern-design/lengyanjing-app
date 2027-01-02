@@ -2,6 +2,14 @@
 
 轻量静态网页 / PWA。共 145 段音频（开经前言 4 段＋五会正咒 141 段）与对应简体中文，适合 iPhone Safari 与 Android 浏览器。无需账号、后端或运行时框架，无广告、分析或外部字体请求。
 
+## Android 应用与介绍视频（1.3.0）
+
+除在线网页版（<https://aldern-design.github.io/lengyanjing-app/>）外，提供内置全部 145 段离线音频、支持原生后台播放并与网页版 JSON 备份（含 `★ 重点留意` 星标）互通的 Android 正式签名安装包及 1080p 功能介绍视频：
+
+- **最新 Android 发布页**：[Android 1.3.0 (`android-v1.3.0`)](https://github.com/aldern-design/lengyanjing-app/releases/tag/android-v1.3.0)（永久最新入口：[`/releases/latest`](https://github.com/aldern-design/lengyanjing-app/releases/latest)）
+- **直接下载 Android 1.3.0 APK**：[`LengYanJingApp-1.3.0-release.apk`](https://github.com/aldern-design/lengyanjing-app/releases/download/android-v1.3.0/LengYanJingApp-1.3.0-release.apk)（已安装 `1.0.x / 1.1.0` 正式签名版可直接覆盖安装，保留本地练习集与 `★` 重点标记；请下载 `.apk` 安装包，勿用自动生成的 Source code 压缩包）
+- **直接下载 1080p 介绍视频**：[`Lengyan-1.3.0-introduction-1080p.mp4`](https://github.com/aldern-design/lengyanjing-app/releases/download/android-v1.3.0/Lengyan-1.3.0-introduction-1080p.mp4)
+
 ## 练习
 
 依会、原稿印刷页、区块及左侧编号查找。支持四项独立显示开关（`咒文`、`拼音`、`梵音`、`释义`），默认开启 `咒文`；`咒文 + 拼音` 同时开启时逐字对齐传统佛门念诵拼音，亦支持仅看拼音或叠加罗马梵音与直译释义，至少保留一项开启。浏览页与专注阅读均可实时切换而不中断音频播放。
